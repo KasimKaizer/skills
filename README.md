@@ -14,7 +14,7 @@ Replace `<name>` with a skill name from the list:
 npx skills add https://github.com/KasimKaizer/skills --skill <name>
 ```
 
-If your agent supports `SKILL.md`, you can instead copy the entire skill
+If your agent supports `SKILL.md`, you can also just copy the entire skill
 directory into your agent’s skills folder.
 
 ## Teach Me
