@@ -1,9 +1,28 @@
 # Skills
 
+## Install a skill
+
+List the available skills with the [skills CLI](https://github.com/vercel-labs/skills):
+
+```sh
+npx skills add https://github.com/KasimKaizer/skills --list
+```
+
+Replace `<name>` with a skill name from the list:
+
+```sh
+npx skills add https://github.com/KasimKaizer/skills --skill <name>
+```
+
+If your agent supports `SKILL.md`, you can instead copy the entire skill
+directory into your agent’s skills folder.
+
 ## Teach Me
 
 [Teach Me](teach-me/SKILL.md) uses the [Socratic method](https://en.wikipedia.org/wiki/Socratic_method)
 to teach you a topic one question at a time.
+
+To start a lesson, invoke `teach-me` with a topic. For example:
 
 ```text
 /teach-me backtracking in Python
