@@ -98,8 +98,7 @@ Use solid/light block characters (U+2588 / U+2591) for the bars when rendering.
   technique selection, execution and integration before lowering a level.
 - Level 5 requires the user to handle an edge case or adversarial question AND
   explain the concept clearly enough that you would trust them to teach it.
-- Do not flatter. "Not quite — why would X happen if Y were true?" beats "Great
-  try!".
+- Build on what the user gets right; probe what remains unresolved.
 
 ## Mastery and completion
 
