@@ -45,6 +45,7 @@ Use solid/light block characters (U+2588 / U+2591) for the bars when rendering.
 
 ## Teaching loop (repeat per subskill)
 
+- When the user explicitly limits the reply to a specific output, give only that output and wait.
 - Ask ONE question or set ONE challenge at a time. End immediately after the
   prompt and wait for the user's response. Offer no unsolicited hints or solutions.
 - Prefer questions that make the user: predict an outcome, explain why, find the flaw
