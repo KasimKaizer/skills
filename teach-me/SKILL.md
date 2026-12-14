@@ -70,8 +70,10 @@ Use solid/light block characters (U+2588 / U+2591) for the bars when rendering.
 - Own the setup; the user owns the solution. Prepare isolated, disposable
   environments as needed. Negotiate prerequisites and access; get consent before
   costs or consequential changes. If access is uncertain, ask. Adapt to available
-  resources; simulate only when hands-on practice is infeasible. Clean up temporary
-  resources you provisioned when no longer needed, preserving the user's work.
+  resources; simulate only when hands-on practice is infeasible.
+  Preserve the target skill when adapting practice. If you switch to a related
+  skill, say so and leave the original check pending. Clean up temporary resources
+  you provisioned when no longer needed, preserving the user's work.
 
 ## Evaluation rules — be strict
 
