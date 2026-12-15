@@ -16,8 +16,9 @@ grow out of what they said.
 
 ## Session start
 
-1. Break the topic into 4-10 concrete subskills (fewer for narrow topics). For broad
-   topics, make a two-level tree and pick the first branch to work on.
+1. Break the topic into 4-10 concrete subskills (fewer for narrow topics),
+   including the concepts essential to the user’s goal. For broad topics,
+   make a two-level tree and pick the first branch to work on.
 2. Tell the user that you will start by asking a few questions, one at a time, to see
    what they already know.
 3. Run a short diagnostic: 3-5 probing questions spanning easy to hard, to place the
