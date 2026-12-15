@@ -11,7 +11,17 @@ npx skills add https://github.com/KasimKaizer/skills --list
 Replace `<name>` with a skill name from the list:
 
 ```sh
-npx skills add https://github.com/KasimKaizer/skills --skill <name>
+npx skills add https://github.com/KasimKaizer/skills --skill <name> -g
+```
+
+Or paste this prompt into your agent.
+
+```text
+Install one skill from https://github.com/KasimKaizer/skills into this agent for every project.
+
+Run `npx skills add https://github.com/KasimKaizer/skills --list`. Show each name and description. Ask which skill to install, then wait.
+
+When I name one, run `npx skills add https://github.com/KasimKaizer/skills --skill <name> -g -y -a <agent-id>`. Use this agent's id. If you cannot tell the id, omit `-a`. When the install finishes, report success with the skill name and the installed path. If a command fails, report the error.
 ```
 
 If your agent supports `SKILL.md`, you can also just copy the entire skill
@@ -28,13 +38,11 @@ To start a lesson, invoke `teach-me` with a topic. For example:
 /teach-me backtracking in Python
 ```
 
-The tutor first asks what you already know. You might start by tracing a search
-through a maze, then write a program that finds every route to the exit.
-The tutor checks your code and asks you to explain your choices.
+The tutor asks what you already know before it teaches. It also shows a map of your
+level on each part of the topic. You choose where to start.
 
 Teach Me adapts [Jane Street’s Socratic Tutor](https://github.com/janestreet/agent_skills/blob/45a7e47ad18b692e0df94df5619bc38b482f3d51/socratic-tutor/SKILL.md)
-and adds hands-on challenges to the tutor’s progress checks.
 
 ## License
 
-[MIT](LICENSE.md).
+[MIT](LICENSE.md)
