@@ -17,11 +17,7 @@ npx skills add https://github.com/KasimKaizer/skills --skill <name> -g
 Or paste this prompt into your agent.
 
 ```text
-Install one skill from https://github.com/KasimKaizer/skills into this agent for every project.
-
-Run `npx skills add https://github.com/KasimKaizer/skills --list`. Show each name and description. Ask which skill to install, then wait.
-
-When I name one, run `npx skills add https://github.com/KasimKaizer/skills --skill <name> -g -y -a <agent-id>`. Use this agent's id. If you cannot tell the id, omit `-a`. When the install finishes, report success with the skill name and the installed path. If a command fails, report the error.
+Install one skill from https://github.com/KasimKaizer/skills into this agent for every project. Run `npx skills add https://github.com/KasimKaizer/skills --list`, show each name and description, ask which skill to install, and wait. When I name one, run `npx skills add https://github.com/KasimKaizer/skills --skill <name> -g -y -a <agent-id>` with this agent's id, or omit `-a` if you cannot tell it. Report success with the skill name and installed path, or report the error if a command fails.
 ```
 
 If your agent supports `SKILL.md`, you can also just copy the entire skill
