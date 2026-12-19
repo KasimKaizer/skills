@@ -44,6 +44,7 @@ def assets():
                       f"font-display:swap;src:url(data:font/woff2;base64,{data})}}")
         notice = read(ASSETS / (name + ".LICENSE"))
         licenses.append(f"<pre>{escape(notice)}</pre>")
+    styles.append(read(ASSETS / "theme.css"))
     styles.append(read(ASSETS / "styles.css"))
     script = read(ASSETS / "interactions.js")
     return dict(styles="\n".join(styles), licenses="".join(licenses), script=script,
@@ -274,15 +275,16 @@ class Lesson:
             require(self.ids.get(option["link"]) == "section", f"{where}.link: need a section")
         require(sum(o["correct"] for o in choices) == 1, f"{key}: need one correct option")
         require(len({o["label"].strip() for o in choices}) == len(choices), f"{key}: duplicate labels")
+        number = len(self.index) + 1
         self.index.append(f'<li>{link(key, quiz["prompt"])}</li>')
         options = []
         for item in quiz["options"]:
-            answer = "Correct" if item["correct"] else "Try again"
+            answer, tone = ("Correct", "ok") if item["correct"] else ("Try again", "error")
             options.append(
                 f'<div><button>{escape(item["label"])}</button>'
-                f'<p><strong>{answer}.</strong> {escape(item["feedback"])} '
+                f'<p><strong class="{tone}">{answer}.</strong> {escape(item["feedback"])} '
                 f'{link(item["link"], "Explanation")}</p></div>')
-        return (f'<fieldset class="quiz" id="{key}"><legend>{escape(quiz["prompt"])}</legend>'
+        return (f'<fieldset class="quiz" id="{key}"><legend><span>Practice {number:02d}</span>{escape(quiz["prompt"])}</legend>'
                 + "".join(options) + '</fieldset>')
 
     def comparison(self, key, comparison):
@@ -299,9 +301,9 @@ class Lesson:
             fields(row, where, "label before after")
             label, before, after = (self.value(row[name], where + "." + name)
                                     for name in ("label", "before", "after"))
-            change = '<span class="changed" aria-label="Different from previous column">≠</span> ' if before != after else ""
+            change = '<span class="changed" aria-label="Different from previous column"></span>' if before != after else ""
             body.append(f'<tr><th scope="row">{label}</th><td>{before}</td>'
-                        f'<td>{change}{after}</td></tr>')
+                        f'<td>{after}{change}</td></tr>')
         return (f'<table id="{key}" class="compare"><thead><tr>{headers}'
                 '</tr></thead><tbody>' + "".join(body) + '</tbody></table>')
 
@@ -311,9 +313,20 @@ class Lesson:
         fragment = read(self.workspace / (key + ".html"))
         script = read(self.workspace / (key + ".js"))
         require(not re.search(r"</script", script, re.I), f"{key}.js: unsafe script end")
+        script = """(() => {
+  const measure = () => parent.postMessage({
+    walkthroughHeight: Math.ceil(document.body.getBoundingClientRect().height)
+  }, "*");
+  new ResizeObserver(measure).observe(document.body);
+  addEventListener("message", event => {
+    if (event.source === parent && event.data === "measure") measure();
+  });
+})();
+""" + script
         self.demo_hashes.append(script_hash(script))
-        document = (f'<!doctype html><meta charset="utf-8"><style>body{{color-scheme:dark;'
-                    f'color:#e8eef4;font:16px system-ui}}</style>{fragment}<script>{script}</script>')
+        document = (f'<!doctype html><meta charset="utf-8"><style>{read(ASSETS / "theme.css")}'
+                    'body{margin:0;display:flow-root;color:var(--ink);font:16px system-ui}</style>'
+                    f'<body>{fragment}<script>{script}</script>')
         return (f'<iframe id="{key}" title="{title}" sandbox="allow-scripts" '
                 f'srcdoc="{escape(document)}"></iframe>')
 
@@ -439,7 +452,14 @@ kind: recorded run | reconstruction | bounded simulation. Describe limits.
 Each operation, input, before, after and output accepts text or {"value":"id"}.
 Use the same two forms for label/before/after in comparison rows:
   "comparisons":{"effect":{"rows":[{"label":"Count","before":"1","after":{"value":"count"}}]}}
-Optional columns: ["Request","v1","v2"] beside rows. Use .flow with .edge
+Optional columns: ["Request","v1","v2"] beside rows.
+
+For an illustrated lead, use class="opening" on the first section. Its h2
+becomes compact context (symbol, snapshot); follow with a short example and
+a figure designed around the key relationship. At phone size, can you see
+the outcome without hunting or panning? At desktop size, does the information
+fill the space? Check the actual image, not just the bounding box. Reserve
+.workspace for the linked inspection surface. Use .flow with .edge
 spans between buttons for responsive directional connectors.
 Author-native details/summary, figures and SVG can stand alone. Use .wide,
 .scroll (with tabindex="0"), .flow, .workspace (two columns), .decision, .ok,
@@ -450,7 +470,12 @@ For a bespoke experiment supply a slot and e.g. "demos":{"box":{"title":"Try a c
 Provide matching WORK/box.html (body fragment) and WORK/box.js (classic script)
 written by the lesson author only. These run in an isolated iframe sandbox,
 not in the article. Use no network, parent access or inline event attributes.
-Provide a static equivalent outside. Validation is not HTML sanitization.
+Use the shared custom properties in assets/theme.css for SVG and frame
+styles, e.g. stroke="var(--active)" or color:var(--data). Reserve --edge
+for decoration, --stroke for meaningful lines. Frame fonts use system
+fallbacks rather than duplicating the files. The frame fits up to 4096px
+with JS, defaults to 520px without it. Keep a static initial diagram visible
+and describe it outside. Validation is not HTML sanitization.
 """
 
 

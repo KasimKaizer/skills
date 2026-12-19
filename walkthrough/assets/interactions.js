@@ -6,6 +6,15 @@
   const lines = all('.line[data-nodes]:not([data-nodes=""])');
   const ids = el => el.dataset.nodes.split(" ");
   let selection = null;
+  const stageLinks = new Map();
+  for (const line of lines) {
+    const source = line.closest(".source");
+    if (stageLinks.has(source)) continue;
+    const link = document.createElement("a");
+    link.textContent = "Show stage";
+    source.firstElementChild.append(link);
+    stageLinks.set(source, link);
+  }
 
   function highlight() {
     const active = new Set(all(".step:not([hidden])").flatMap(ids));
@@ -13,6 +22,15 @@
       node.classList.toggle("executing", active.has(node.id));
       node.classList.toggle("inspecting", node.id === selection);
       node.setAttribute("aria-pressed", String(node.id === selection));
+    }
+    for (const [source, link] of stageLinks) {
+      if (selection && byId(selection).dataset.lines.startsWith(source.id + ":")) {
+        link.href = "#" + selection;
+        link.title = byId(selection).textContent;
+      } else {
+        link.removeAttribute("href");
+        link.removeAttribute("title");
+      }
     }
     for (const line of lines) {
       line.classList.toggle("executing", ids(line).some(id => active.has(id)));
@@ -26,16 +44,13 @@
   }
 
   for (const node of nodes) node.onclick = event => {
-    inspect(node.id);
-    if (!selection || !event.isTrusted) return;
-    const line = lines.find(el => ids(el).includes(selection));
+    const line = lines.find(el => ids(el).includes(node.id));
     const bounds = line.getBoundingClientRect();
-    if (!bounds.height || bounds.top < header.offsetHeight || bounds.bottom > innerHeight) {
-      for (let el = line.parentElement; el; el = el.parentElement) {
-        if (el.tagName === "DETAILS") el.open = true;
-      }
-      line.scrollIntoView({block:"center", inline:"nearest"});
-    }
+    const jump = event.isTrusted && selection !== node.id &&
+      (!bounds.height || bounds.top < header.offsetHeight || bounds.bottom > innerHeight);
+    if (jump) enter("#" + line.closest(".source").id);
+    inspect(node.id);
+    if (jump) reveal(line, "center");
   };
   for (const line of lines) {
     line.tabIndex = 0;
@@ -103,6 +118,22 @@
   const back = header.querySelector("button");
   const links = all("nav a", header);
   const sections = links.map(a => byId(a.hash.slice(1)));
+  const wide = matchMedia("(min-width: 1240px)");
+  function layout() {
+    menu.classList.toggle("rail", wide.matches);
+    menu.open = wide.matches;
+  }
+  wide.addEventListener("change", layout);
+  layout();
+  for (const section of sections) {
+    const heading = section.querySelector("h2");
+    const anchor = document.createElement("a");
+    anchor.href = "#" + section.id;
+    anchor.textContent = "#";
+    anchor.className = "permalink";
+    anchor.setAttribute("aria-label", "Link to " + heading.textContent);
+    heading.append(anchor);
+  }
   let current = -1;
   function orient() {
     let index = 0;
@@ -114,7 +145,10 @@
     if (current === index) return;
     current = index;
     links.forEach((a, i) => a.setAttribute("aria-current", i === index ? "location" : "false"));
-    header.querySelector(".location").textContent = links[index].textContent;
+    if (wide.matches) links[index].scrollIntoView({block:"nearest"});
+    const locationLabel = sections[index].classList.contains("opening")
+      ? "Overview" : links[index].textContent;
+    header.querySelector(".location").textContent = locationLabel;
     for (const [el, i] of [[".earlier", index - 1], [".later", index + 1]]) {
       const arrow = header.querySelector(el);
       arrow.hidden = !links[i];
@@ -132,33 +166,42 @@
   let visit = 0, serial = 0;
   history.replaceState({visit}, "");
   function remember() {
-    visits.set(visit, {y: scrollY, selection, focus: document.activeElement});
+    const focus = document.activeElement;
+    // Preserve the on-screen reading position if a resize or disclosure
+    // changes the height above the link while the reader is away.
+    const rect = focus.getBoundingClientRect();
+    const anchor = focus.closest("main") && rect.height &&
+      rect.bottom > header.offsetHeight && rect.top < innerHeight ? focus : null;
+    visits.set(visit, {y: scrollY, selection, focus, anchor, top: rect.top});
   }
-  function reveal(target) {
+  function enter(hash) {
+    remember();
+    visit = ++serial;
+    history.pushState({visit}, "", hash);
+    back.hidden = false;
+  }
+  function reveal(target, block = "start") {
     for (let el = target.parentElement; el; el = el.parentElement) {
       if (el.tagName === "DETAILS") el.open = true;
     }
     if (!target.hasAttribute("tabindex") && target.tabIndex < 0) target.tabIndex = -1;
     target.focus({preventScroll:true});
-    target.scrollIntoView();
+    target.scrollIntoView({block, inline:"nearest"});
   }
   back.onclick = () => history.back();
   document.addEventListener("click", event => {
     const a = event.target.closest('a[href^="#"]');
-    if (!menu.contains(event.target) || a) menu.open = false;
+    if (!wide.matches && (!menu.contains(event.target) || a)) menu.open = false;
     if (!a || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const target = byId(a.hash.slice(1));
     if (!target) return;
     event.preventDefault();
-    remember();
-    visit = ++serial;
-    history.pushState({visit}, "", a.hash);
-    back.hidden = false;
+    enter(a.hash);
     reveal(target);
     orient();
   });
   document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && menu.open) {
+    if (event.key === "Escape" && menu.open && !wide.matches) {
       menu.open = false;
       menu.querySelector("summary").focus();
     }
@@ -168,16 +211,32 @@
     visit = event.state?.visit ?? ++serial;
     const saved = visits.get(visit);
     back.hidden = !visit;
-    menu.open = false;
+    menu.open = wide.matches;
     if (saved) {
       selection = saved.selection && byId(saved.selection) ? saved.selection : null;
       highlight();
       saved.focus?.focus({preventScroll:true});
-      scrollTo(0, saved.y);
+      const rect = saved.anchor?.getBoundingClientRect();
+      scrollTo(0, rect?.height ? scrollY + rect.top - saved.top : saved.y);
     } else {
       const target = byId(location.hash.slice(1));
       if (target) reveal(target);
     }
     orient();
   });
+
+  // Sandboxed srcdoc has an opaque origin. Accept only a bounded height from
+  // this document's own frame window, never markup or navigation commands.
+  const frames = all("iframe[sandbox]");
+  if (frames.length) addEventListener("message", event => {
+    const height = event.data?.walkthroughHeight;
+    if (event.origin !== "null" || !Number.isSafeInteger(height) || height < 1) return;
+    const frame = frames.find(el => el.contentWindow === event.source);
+    if (frame) frame.style.height = Math.min(height, 4096) + "px";
+  });
+  for (const frame of frames) {
+    const request = () => frame.contentWindow.postMessage("measure", "*");
+    frame.addEventListener("load", request);
+    request();
+  }
 })();

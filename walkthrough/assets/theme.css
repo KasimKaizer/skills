@@ -1,0 +1,24 @@
+/* Shared with isolated figures. Cool neutrals, then semantic accents.
+   sRGB samples from OKLCH: blue 250°, violet 295°, amber 75°. */
+:root {
+  color-scheme: dark;
+  --page: #0a0a0b;
+  --inset: #0f0f11;
+  --plate: #131416;
+  --raised: #1b1d1f;
+  --hover: #232528;
+  --edge: #2c2e31;
+  --boundary: #434549;
+  --stroke: #838890;
+  --muted: #a9aeb6;
+  --body: #d5d8db;
+  --ink: #f2f3f5;
+  --active: #72b8ff;
+  --selected: #132a40;
+  --data: #c4b2fb;
+  --decision: #fbbc5d;
+  --inspect: #322716;
+  --ok: #6cd6a6;
+  --error: #ff918e;
+  --mono: JetBrains, ui-monospace, "SF Mono", monospace;
+}
