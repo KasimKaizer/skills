@@ -224,7 +224,11 @@ details + .quiz { border-top: 0; padding-top: 0 }
 .quiz > button { margin-top: 16px; border-color: var(--boundary) }
 .quiz p { margin: 16px 0; padding-left: 16px; border-left: 2px solid var(--edge) }
 #wt-review li { padding-block: 8px; color: var(--muted) }
-:focus-visible, .line:focus-visible { outline: 3px solid white; outline-offset: 3px }
+/* Move the dashed inspection cue inside the independent keyboard ring. */
+button.inspecting:focus-visible { border-color: var(--decision); border-style: dashed }
+:focus-visible, button.inspecting:focus-visible, .line:focus-visible {
+  outline: 3px solid white; outline-offset: 3px
+}
 @media (max-width: 980px) {
   section > .workspace { grid-template-columns: minmax(0,1fr) }
   .workspace > .trace { border-radius: 0 0 12px 12px; border-left: 1px solid var(--edge) }
