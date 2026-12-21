@@ -211,8 +211,12 @@
     controls.hidden = false;
     let current = 0;
     /** @param {number} i */
-    function show(i) {
+    const show = i => {
       if (i < 0 || i >= steps.length) return;
+      // Changing the number of excerpts can reflow the grid without a resize.
+      const focus = document.activeElement;
+      const anchor = (focus === next || focus === prev || focus === reset) ? focus : null;
+      const before = anchor?.getBoundingClientRect();
       if (reference && trace.contains(reference)) showReference(null);
       current = i;
       present(trace, ids(steps[i]));
@@ -220,7 +224,9 @@
       prev.setAttribute("aria-disabled", String(i === 0));
       next.setAttribute("aria-disabled", String(i === steps.length - 1));
       highlight();
-    }
+      if (anchor && before && before.top >= header.offsetHeight && before.bottom <= innerHeight)
+        scrollBy(0, anchor.getBoundingClientRect().top - before.top);
+    };
     prev.onclick = () => show(current - 1);
     next.onclick = () => show(current + 1);
     reset.onclick = () => show(0);
