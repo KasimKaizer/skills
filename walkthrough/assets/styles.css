@@ -196,7 +196,7 @@ button.inspecting::after { content: "◇"; color: var(--decision); position: abs
 .step { margin-top: 16px }
 .step[data-reference] { border-left: 3px solid var(--decision); padding-left: 12px }
 .step[data-reference]::before { content: "Reference · execution unchanged"; color: var(--decision); font-size: 14px }
-.workspace:has(> .source:not([hidden]) ~ .source:not([hidden])) > :is(.source, .trace) { grid-column: 1/-1 }
+.workspace:has(> [data-source]:not([hidden]) ~ [data-source]:not([hidden])) > :is([data-source], [data-trace]) { grid-column: 1/-1 }
 .step strong { display: block; font-size: 21px; line-height: 1.35; letter-spacing: -.025em }
 .step dl { margin: 16px 0 }
 .step dl div { display:grid; grid-template-columns: 32% 1fr; gap: 12px; border-bottom: 1px solid var(--edge); padding: 12px 0 }

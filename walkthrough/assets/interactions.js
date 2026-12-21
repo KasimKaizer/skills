@@ -34,7 +34,8 @@
   for (const trace of traces) {
     const workspace = trace.parentElement;
     if (!workspace?.matches(".workspace")) continue;
-    const referenced = all(".step[data-nodes]", HTMLElement, trace).flatMap(ids).map(sourceId);
+    const stages = all("button[data-lines]", HTMLButtonElement, workspace).map(node => node.id);
+    const referenced = stages.concat(all(".step[data-nodes]", HTMLElement, trace).flatMap(ids)).map(sourceId);
     for (const id of new Set(referenced)) {
       const source = id && byId(id);
       if (!source || source.parentElement === workspace) continue;
@@ -55,7 +56,7 @@
     const workspace = trace.parentElement;
     if (!workspace?.matches(".workspace")) return;
     const wanted = new Set(stages.map(sourceId));
-    for (const source of all(":scope > .source", HTMLElement, workspace)) {
+    for (const source of all(":scope > [data-source]", HTMLElement, workspace)) {
       source.hidden = !wanted.has(origin(source));
     }
   }
@@ -95,18 +96,27 @@
     if (reference) {
       reference.hidden = true;
       reference.removeAttribute("data-reference");
+      const trace = reference.closest("[data-trace]");
+      const live = trace?.querySelector(".step[data-nodes]:not([hidden])");
+      if (trace instanceof HTMLElement && live instanceof HTMLElement) present(trace, ids(live));
     }
     reference = target?.matches(".step[data-nodes][hidden]") ? target : null;
     if (reference) {
       reference.hidden = false;
       reference.setAttribute("data-reference", "");
+      const trace = reference.closest("[data-trace]");
+      if (trace instanceof HTMLElement) present(trace, ids(reference));
     }
   }
 
   function highlight() {
     const live = all(".step[data-nodes]:not([hidden],[data-reference])", HTMLElement);
     const active = new Set(live.flatMap(ids));
-    const executed = new Set(live.flatMap(step => step.dataset.execute?.split(" ") ?? []));
+    const cues = live.map(step => ({
+      workspace: step.closest(".workspace"),
+      lines: new Set(step.dataset.execute?.split(" ") ?? []),
+      sources: new Set(ids(step).map(sourceId))
+    }));
     for (const node of nodes) {
       node.classList.toggle("executing", active.has(node.id));
       node.classList.toggle("inspecting", node.id === selection);
@@ -122,8 +132,15 @@
         link.removeAttribute("title");
       }
     }
+    for (const source of stageLinks.keys()) {
+      const workspace = source.closest(".workspace");
+      const relevant = cues.filter(cue => workspace ? cue.workspace === workspace : cue.sources.has(origin(source)));
+      // A shared listing outside a workspace has no unambiguous cursor.
+      const executed = relevant.length === 1 ? relevant[0].lines : null;
+      for (const line of all(".line[data-nodes]", HTMLElement, source))
+        line.classList.toggle("executing", executed?.has(origin(line)) ?? false);
+    }
     for (const line of lines) {
-      line.classList.toggle("executing", executed.has(origin(line)));
       line.classList.toggle("inspecting", selection !== null && ids(line).includes(selection));
     }
   }
@@ -134,7 +151,8 @@
     for (const trace of traces) {
       const live = trace.querySelector(".step[data-nodes]:not([hidden],[data-reference])");
       if (!(live instanceof HTMLElement)) continue;
-      const inspecting = id && all(".step[data-nodes]", HTMLElement, trace).some(step => ids(step).includes(id));
+      const inspecting = id && (trace.parentElement?.contains(byId(id)) ||
+        all(".step[data-nodes]", HTMLElement, trace).some(step => ids(step).includes(id)));
       present(trace, inspecting && id ? [id] : ids(live));
     }
     highlight();
@@ -163,9 +181,12 @@
   for (const line of lines) {
     line.tabIndex = 0;
     line.setAttribute("role", "button");
-    line.title = "Inspect: " + ids(line).map(id => byId(id)?.textContent ?? id).join(", ");
+    const workspace = line.closest(".workspace");
+    // Prefer nearby stages, but keep other readers of the same line reachable.
+    const targets = ids(line).sort((a, b) =>
+      Number(!!workspace?.contains(byId(b))) - Number(!!workspace?.contains(byId(a))));
+    line.title = "Inspect: " + targets.map(id => byId(id)?.textContent ?? id).join(", ");
     line.onclick = () => {
-      const targets = ids(line);
       const index = selection === null ? -1 : targets.indexOf(selection);
       inspect(targets[index + 1] ?? selection);
     };
@@ -393,11 +414,11 @@
     visit = typeof id === "number" && Number.isSafeInteger(id) && id >= 0 && id <= serial
       ? id : ++serial;
     const saved = visits.get(visit);
+    if (saved) select(saved.selection && byId(saved.selection) ? saved.selection : null);
     showReference(byId(location.hash.slice(1)));
     back.hidden = !visit;
     menu.open = wide.matches;
     if (saved) {
-      select(saved.selection && byId(saved.selection) ? saved.selection : null);
       const focus = !wide.matches && menu.contains(saved.focus) ? menu.querySelector("summary") : saved.focus;
       focus?.focus({preventScroll:true});
       const rect = saved.reading?.anchor.getBoundingClientRect();

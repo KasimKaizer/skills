@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+import sys
 import tempfile
 from typing import TypedDict
 import xml.etree.ElementTree as ET
@@ -118,7 +119,7 @@ TABLE_CHILDREN = {
 TABLE_PARTS: set[str] = set.union(*TABLE_CHILDREN.values())
 
 
-def check_tree(parent: ET.Element[str], ancestors: tuple[str, ...] = ()) -> None:
+def check_tree(parent: ET.Element[str], block_slots: set[str], ancestors: tuple[str, ...] = ()) -> None:
     # Reject shapes the HTML parser would discard or reparent.
     for node in parent:
         tag = node.tag
@@ -129,7 +130,10 @@ def check_tree(parent: ET.Element[str], ancestors: tuple[str, ...] = ()) -> None
             require(not {"a", "button"}.intersection(ancestors), where)
         if "p" in ancestors:
             require(tag not in "p section h2 h3 h4 div ul ol li pre blockquote dl dt dd aside figure figcaption details table hr".split(), where)
-        check_tree(node, ancestors + (tag,))
+        if tag == "slot" and node.get("ref", "") in block_slots:
+            require(not any(ancestor in ancestors for ancestor in ("p", "svg", "button", "a")),
+                    f"{where}: block slot needs a block container outside paragraphs, links, buttons and SVG")
+        check_tree(node, block_slots, ancestors + (tag,))
 
 
 def link(target: str, label: str) -> str:
@@ -194,6 +198,10 @@ class Source(TypedDict):
 
 
 LineRange = tuple[str, int, int]
+
+
+def line_id(source: str, number: int) -> str:
+    return f"wt-line-{source}-{number}"
 
 
 def line_range(spec: str) -> LineRange | None:
@@ -264,7 +272,7 @@ class Lesson:
             if not key or heading is None or len(heading):
                 raise ValueError("section: supply id and plain h2")
             string(heading.text, key + ".h2")
-        check_tree(self.root)
+        check_tree(self.root, self.kinds.keys() - self.facts.text.keys())
         svg_nodes = {node for svg in self.root.iter("svg") for node in svg.iter()}
         for node in list(self.root.iter())[1:]:
             self.validate_tag(node, node in svg_nodes)
@@ -313,6 +321,7 @@ class Lesson:
         if tag == "slot":
             require(set(node.keys()) == {"ref"}, f"{where}: expected ref only")
         if tag == "button":
+            require(not in_svg, f"{where}: diagram stages must be outside SVG")
             key = node.get("id")
             spec = node.get("data-lines", "")
             span = line_range(spec)
@@ -338,17 +347,17 @@ class Lesson:
             targets = [node for node, (src, lo, hi) in self.lines.items()
                        if src == key and lo <= number <= hi]
             refs = " ".join(targets)
-            rows.append(f'<span class="line" id="wt-line-{key}-{number}" data-number="{number}" data-nodes="{refs}">'
+            rows.append(f'<span class="line" id="{line_id(key, number)}" data-number="{number}" data-nodes="{refs}">'
                         f'{highlight(line)}</span>')
         code = "\n".join(rows) + ("\n" if source["text"].endswith("\n") else "")
-        return (f'<div id="{key}" class="source"><div>{name} · '
+        return (f'<div id="{key}" class="source" data-source><div>{name} · '
                 f'{escape(source["revision"])}{status}</div>'
                 f'<pre tabindex="0"><code>{code}</code></pre></div>')
 
     def line_link(self, span: LineRange) -> str:
         src, lo, hi = span
         suffix = str(lo) if lo == hi else f"{lo}–{hi}"
-        return link(f"wt-line-{src}-{lo}", f'{self.sources[src]["path"]}:{suffix}')
+        return link(line_id(src, lo), f'{self.sources[src]["path"]}:{suffix}')
 
     def execution_ranges(self, raw: object, context: list[LineRange], where: str) -> list[LineRange]:
         entries = record_array(raw, f"{where}: expected an array of source ranges")
@@ -397,9 +406,11 @@ class Lesson:
                 sources[node] = self.lines[node]
             spans = list(sources.values())
             execute_attr = ""
+            source_label = "Inspection context"
             if "execute" in step:
                 spans = self.execution_ranges(step["execute"], spans, where + ".execute")
-                ids = dict.fromkeys(f"wt-line-{src}-{n}" for src, lo, hi in spans for n in range(lo, hi + 1))
+                source_label = "Reached lines"
+                ids = dict.fromkeys(line_id(src, n) for src, lo, hi in spans for n in range(lo, hi + 1))
                 execute_attr = f' data-execute="{" ".join(ids)}"'
             terms = "".join(f'<div><dt>{field.title()}</dt><dd>'
                             f'{self.value(step[field], where+"."+field)}</dd></div>'
@@ -409,7 +420,7 @@ class Lesson:
             step_id = f"wt-step-{key}-{i+1}"
             self.unresolved_step_links.discard(f"#{step_id}")
             cards.append(f'<div class="step" id="{step_id}" data-nodes="{" ".join(sources)}"{execute_attr}>'
-                         f'<strong>{i+1}/{len(steps)} · {op}</strong><dl>{terms}</dl>'
+                         f'<strong>{i+1}/{len(steps)} · {op}</strong><dl>{terms}</dl>{source_label}: '
                          + " · ".join(self.line_link(span) for span in spans) + '</div>')
         return (f'<div class="trace" data-trace id="{key}"><div class="kind">{kind}</div>'
                 '<p class="trace-hint">Read the steps in order. Follow the links to the source.</p>'
@@ -542,16 +553,23 @@ class Lesson:
         return re.sub(r"@@(\w+)@@", lambda m: fields[m[1]], template)
 
 
-def inside_repository(output: Path) -> None:
-    # The caller chooses the root by running publish there. Stop at its identity:
-    # aliases above it (e.g. macOS /var) are not redirects inside the repository.
+def publication_path(output: Path, external: bool) -> None:
     root = Path.cwd().resolve()
-    for parent in (root / output).parents:
-        require(not parent.is_symlink() and parent.name != "..",
-                f"{parent}: use a direct path without symlinks or ..")
-        if parent.samefile(root):
-            return
-    raise ValueError(f"{output}: publish inside the working directory or use --external")
+    path = root / output
+    require(".." not in path.parts, f"{output}: use a direct path without symlinks or ..")
+    # Aliases above the working directory are not redirects inside it. Find
+    # the first matching directory so a later detour cannot hide a symlink.
+    anchor = next((parent for parent in reversed(path.parents)
+                   if parent.is_dir() and not parent.is_symlink() and parent.samefile(root)), None)
+    for parent in path.parents:
+        if parent == anchor:
+            break
+        if parent.is_symlink():
+            system_alias = (sys.platform == "darwin" and parent in (Path("/var"), Path("/tmp"))
+                            and parent.resolve() == Path("/private") / parent.name)
+            require(system_alias, f"{parent}: use a direct path without symlinks or ..")
+    require(anchor is not None or external,
+            f"{output}: publish inside the working directory or use --external")
 
 
 def destination(output: Path) -> None:
@@ -732,8 +750,7 @@ def main() -> None:
         if args.command == "publish":
             require(args.draft.is_file() and not args.draft.is_symlink()
                     and args.draft.suffix.lower() == ".html", "expected regular .html draft")
-            if not args.external:
-                inside_repository(args.output)
+            publication_path(args.output, args.external)
             if args.replace and args.output.exists():
                 # Protect draft and inputs without reopening the lesson at publication.
                 require(not args.output.parent.samefile(args.draft.parent)
