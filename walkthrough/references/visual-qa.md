@@ -24,9 +24,9 @@ Check that:
 
 Examine the document at representative desktop and narrow viewport sizes. Check typography, spacing, hierarchy, alignment, contrast, overflow, and layout stability.
 
-Check every interaction against the source, labels and explanation, including alternate inputs. Resize during inspection and return by keyboard. Check the reading path without JavaScript.
+Check each step against its visible source, including skipped branches. Exercise alternate inputs and direct step links. Resize during inspection and return by keyboard. Check the reading path without JavaScript.
 
-Use automated measurements to identify potential defects. Inspect the rendered result to determine whether those defects affect understanding.
+Inspect flagged overlaps at the reported size. Text boxes can intersect without touching glyphs. Record the rendered evidence; unresolved warnings, clipping and illegible labels block clearance.
 
 ## Report findings
 

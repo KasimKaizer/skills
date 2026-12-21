@@ -30,7 +30,7 @@ Read references/writing.md and references/diagrams.md. Build each section around
 
 Open with a concrete example and its observable effect. Carry it through the important transformations. Explain unfamiliar concepts through their use in the implementation. Vary inputs, conditions, or design assumptions to help the reader reason about the consequences independently.
 
-Map broad subjects before exploring representative paths. For narrow subjects, follow the details that determine the outcome. Show where to investigate a failure or make a change, what to preserve, and how to check the result.
+Let the subject's scope and complexity determine the walkthrough's length and depth. Cover what independent ownership requires, however extensive. Map broad subjects before exploring their mechanisms and interactions. Show where to investigate a failure or make a change, what to preserve, and how to check the result.
 
 Use references/design.md for presentation and interaction. Follow references/assembly.md to build a complete draft in a private temporary workspace. Before review, connect each key explanation to the relevant figure, evidence, and source where available.
 

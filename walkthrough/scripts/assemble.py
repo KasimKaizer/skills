@@ -193,6 +193,19 @@ class Source(TypedDict):
     text: str
 
 
+LineRange = tuple[str, int, int]
+
+
+def line_range(spec: str) -> LineRange | None:
+    match = re.fullmatch(r"([a-z][a-z0-9-]*):(\d+)(?:-(\d+))?", spec)
+    if match is None:
+        return None
+    try:
+        return match[1], int(match[2]), int(match[3] or match[2])
+    except ValueError:  # A line number can exceed the Python integer string limit.
+        return None
+
+
 class Lesson:
     def __init__(self, workspace: Path) -> None:
         fragment = read(workspace / "lesson.html")
@@ -210,18 +223,19 @@ class Lesson:
         self.index: list[str] = []
         self.used: set[str] = set()
         self.ids: dict[str, str] = {}
+        self.unresolved_step_links: set[str] = set()
         self.kinds: dict[str, str] = {}
         self.groups: dict[str, dict[str, object]] = {}
         for kind in kinds.split():
             group = record_object(data.get(kind, {}), kind)
             self.groups[kind] = group
             if kind == "quizzes":
-                require(5 <= len(group) <= 10, "quizzes: supply 5–10 questions")
+                require(group, "quizzes: supply at least one question")
             for key in group:
                 self.register(key, kind)
                 self.kinds[key] = kind
         self.facts: Facts = Facts(self.groups["values"], self.groups["terms"])
-        self.lines: dict[str, tuple[str, int, int]] = {}
+        self.lines: dict[str, LineRange] = {}
         self.sources: dict[str, Source] = {}
         for key, entry in self.groups["sources"].items():
             source = fields(entry, key, "path start end revision redacted text")
@@ -251,8 +265,9 @@ class Lesson:
                 raise ValueError("section: supply id and plain h2")
             string(heading.text, key + ".h2")
         check_tree(self.root)
+        svg_nodes = {node for svg in self.root.iter("svg") for node in svg.iter()}
         for node in list(self.root.iter())[1:]:
-            self.validate_tag(node)
+            self.validate_tag(node, node in svg_nodes)
 
     def register(self, key: str, kind: str) -> None:
         require(re.fullmatch("[a-z][a-z0-9-]*", key) and not key.startswith("wt-"),
@@ -260,13 +275,16 @@ class Lesson:
         require(key not in self.ids, f"{kind}: duplicate ID {key}")
         self.ids[key] = kind
 
-    def validate_tag(self, node: ET.Element[str]) -> None:
+    def validate_tag(self, node: ET.Element[str], in_svg: bool) -> None:
         tag = node.tag
         where = f"lesson.html <{tag}>"
         require(tag in TAGS, f"{where}: unsupported element")
         for name, value in node.items():
             if name == "href" and tag == "a":
-                if value.startswith("#"):
+                if value.startswith("#wt-step-"):
+                    # Verify against emitted cards, which need not precede their links.
+                    self.unresolved_step_links.add(value)
+                elif value.startswith("#"):
                     require(value in ("#wt-start", "#wt-review") or
                             (value[1:] in self.ids and self.ids[value[1:]] not in ("values", "terms")),
                             f"{where} href: unknown target {value}")
@@ -276,6 +294,12 @@ class Lesson:
             elif name == "role":
                 require(value in ROLES,
                         f"{where}: invalid role {value}")
+            elif name == "font-size":
+                require(in_svg and re.fullmatch(r"(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:px|em|rem|%)?",
+                                                value.strip()),
+                        f"{where} font-size: expected a nonnegative SVG size")
+            elif tag == "section" and name == "data-short" and node in self.root:
+                string(value, f"{where} data-short")
             elif (tag, name) in (("slot", "ref"), ("button", "data-lines")):
                 continue
             else:
@@ -291,14 +315,14 @@ class Lesson:
         if tag == "button":
             key = node.get("id")
             spec = node.get("data-lines", "")
-            match = re.fullmatch(r"([a-z][a-z0-9-]*):(\d+)(?:-(\d+))?", spec)
-            if not key or match is None:
+            span = line_range(spec)
+            if not key or span is None:
                 raise ValueError(f"{where}: need id and data-lines=source:first-last, got {spec}")
-            source = self.sources.get(match[1])
-            lo, hi = int(match[2]), int(match[3] or match[2])
+            src, lo, hi = span
+            source = self.sources.get(src)
             require(source is not None and source["start"] <= lo <= hi <= source["end"],
                     f"{where}: invalid range {spec}")
-            self.lines[key] = (match[1], lo, hi)
+            self.lines[key] = span
 
     def value(self, item: object, where: str) -> str:
         return escape(self.facts.resolve(item, where))
@@ -321,6 +345,28 @@ class Lesson:
                 f'{escape(source["revision"])}{status}</div>'
                 f'<pre tabindex="0"><code>{code}</code></pre></div>')
 
+    def line_link(self, span: LineRange) -> str:
+        src, lo, hi = span
+        suffix = str(lo) if lo == hi else f"{lo}–{hi}"
+        return link(f"wt-line-{src}-{lo}", f'{self.sources[src]["path"]}:{suffix}')
+
+    def execution_ranges(self, raw: object, context: list[LineRange], where: str) -> list[LineRange]:
+        entries = record_array(raw, f"{where}: expected an array of source ranges")
+        require(entries, f"{where}: expected at least one range")
+        spans: dict[LineRange, None] = {}
+        for i, entry in enumerate(entries):
+            item = f"{where}[{i}]"
+            spec = string(entry, item)
+            span = line_range(spec)
+            if span is None:
+                raise ValueError(f"{item}: expected source:line or source:first-last, got {spec}")
+            src, lo, hi = span
+            require(any(src == source and first <= lo <= hi <= last for source, first, last in context),
+                    f"{item}: range {spec} must be within an associated node range")
+            require(span not in spans, f"{item}: duplicate range {spec}")
+            spans[span] = None
+        return list(spans)
+
     def trace(self, key: str, record: object) -> str:
         trace = fields(record, key, "kind steps")
         kind = trace["kind"]
@@ -334,7 +380,7 @@ class Lesson:
         operations: list[str] = []
         for i, entry in enumerate(entries):
             where = f"{key}.steps[{i}]"
-            step = fields(entry, where, "nodes operation input before after output")
+            step = fields(entry, where, "nodes operation input before after output", "execute")
             steps.append(step)
             operations.append(self.value(step["operation"], where + ".operation"))
         operations.append("Done")
@@ -343,23 +389,30 @@ class Lesson:
             node_error = f"{where}: need diagram nodes"
             nodes = record_array(step["nodes"], node_error)
             require(nodes, node_error)
-            sources: dict[str, str] = {}
+            sources: dict[str, LineRange] = {}
             for raw_node in nodes:
                 node = string(raw_node, where)
                 require(node in self.lines, f"{where}: unknown node {node}")
                 require(node not in sources, f"{where}: duplicate node {node}")
-                src, lo, hi = self.lines[node]
-                suffix = str(lo) if lo == hi else f"{lo}–{hi}"
-                sources[node] = link(f"wt-line-{src}-{lo}", f'{self.sources[src]["path"]}:{suffix}')
+                sources[node] = self.lines[node]
+            spans = list(sources.values())
+            execute_attr = ""
+            if "execute" in step:
+                spans = self.execution_ranges(step["execute"], spans, where + ".execute")
+                ids = dict.fromkeys(f"wt-line-{src}-{n}" for src, lo, hi in spans for n in range(lo, hi + 1))
+                execute_attr = f' data-execute="{" ".join(ids)}"'
             terms = "".join(f'<div><dt>{field.title()}</dt><dd>'
                             f'{self.value(step[field], where+"."+field)}</dd></div>'
                             for field in ("input", "before", "after", "output"))
             op = operations[i]
             terms += f"<div><dt>Next operation</dt><dd>{operations[i+1]}</dd></div>"
-            cards.append(f'<div class="step" data-nodes="{" ".join(sources)}">'
+            step_id = f"wt-step-{key}-{i+1}"
+            self.unresolved_step_links.discard(f"#{step_id}")
+            cards.append(f'<div class="step" id="{step_id}" data-nodes="{" ".join(sources)}"{execute_attr}>'
                          f'<strong>{i+1}/{len(steps)} · {op}</strong><dl>{terms}</dl>'
-                         + " · ".join(sources.values()) + '</div>')
+                         + " · ".join(self.line_link(span) for span in spans) + '</div>')
         return (f'<div class="trace" data-trace id="{key}"><div class="kind">{kind}</div>'
+                '<p class="trace-hint">Read the steps in order. Follow the links to the source.</p>'
                 '<div class="controls" hidden><button>Previous</button><button>Next</button>'
                 '<button>Reset</button></div><div aria-live="polite">'
                 + "".join(cards) + '</div></div>')
@@ -467,6 +520,8 @@ class Lesson:
 
     def assemble(self) -> str:
         lesson = self.render(self.root)
+        if self.unresolved_step_links:
+            raise ValueError(f"lesson.html <a> href: unknown target {min(self.unresolved_step_links)}")
         for key in self.kinds:
             require(key in self.used or key in self.facts.used, f"{key}: missing slot")
         contents = [link(s.attrib["id"], s.findtext("h2", "")) for s in self.root.findall("section")]
@@ -556,13 +611,14 @@ Publish copies bytes; you, not this tool, establish approval and provenance.
 
 WORK/lesson.html • trusted, well-formed XML fragment using HTML and inline SVG.
 Quote attributes; escape & and <; close tags. Top-level sections need id and
-plain h2. No fixed order. Use #id links and pinned https links.
+plain h2. Optional nonblank data-short gives the compact header label. No
+fixed order. Use #id links and pinned https links.
 Roles: img, group, note, region, presentation, list, listitem. Use lowercase
 IDs matching [a-z][a-z0-9-]*, unique across records and elements; wt- reserved.
 A slot inserts a block once (values are reusable inline text). Example:
 
-<section id="rule"><h2>When is the box empty?</h2>
-  <p>Start with <slot ref="count"/> items.</p>
+<section id="rule" data-short="Empty box"><h2>When is the box empty?</h2>
+  <p>Start with <slot ref="count"/> items. <a href="#wt-step-run-1">Read the comparison step.</a></p>
   <figure class="workspace">
     <div class="flow"><button id="test" data-lines="check:4-4">Compare</button></div>
     <slot ref="check"/><slot ref="run"/>
@@ -571,28 +627,33 @@ A slot inserts a block once (values are reusable inline text). Example:
   <slot ref="predict"/>
 </section>
 
-WORK/records.json • UTF-8. Example excerpt (add 4–9 more distinct questions
-and their slots, near the material they test, before running check):
+WORK/records.json • UTF-8. Example (place questions near the material they test):
 {
   "title":"An empty box",
   "values":{"count":"0"},
   "sources":{"check":{"path":"box.py","revision":"working copy","redacted":false,
     "start":4,"end":4,"text":"return count == 0"}},
   "traces":{"run":{"kind":"reconstruction","steps":[{"nodes":["test"],
-    "operation":"Compare count to zero","input":{"value":"count"},
+    "execute":["check:4"],"operation":"Compare count to zero","input":{"value":"count"},
     "before":"count = 0","after":"count = 0","output":"True"}]}},
   "quizzes":{"predict":{"prompt":"What happens with a count of −1?","options":[
     {"label":"Empty","correct":false,"feedback":"It tests equality, not a lower bound.","link":"rule"},
     {"label":"Not empty","correct":true,"feedback":"Only zero matches.","link":"rule"}]}}
 }
 
-Required: title and quizzes. Each question needs ≥2 options, one true,
-distinct labels, feedback and section IDs (without #). Review is automatic.
+Required: title and at least one quiz question (typically 5–10). Each question
+needs ≥2 options, one true, distinct labels, feedback and section IDs (without #).
+Review is automatic.
 Sources: verbatim text with inclusive positive line numbers (LF separates
 lines), relative path, revision or explicit absence, redacted boolean. Label
 omissions in prose. Lexical coloring is approximate, not a language parser.
 Diagram buttons take data-lines="source:first-last" or "source:line".
-A trace has ≥1 step. nodes lists button IDs and supplies step source links.
+A trace has ≥1 step. nodes lists button IDs for diagram context. Optional
+execute lists one or more exact running ranges in the same syntax as data-lines.
+Each range must fit within an associated node's range; do not repeat ranges.
+If supplied, these replace the ordinary source links derived from nodes.
+Without execute, source links are context only. Link to a step with #wt-step-TRACEID-N
+where N is its one-based step number.
 kind: recorded run | reconstruction | bounded simulation. Describe limits.
 Optional terms: "terms":{"head":{"label":"Head","definition":"Oldest item"}}.
 Insert <slot ref="head"/> or <slot ref="head.definition"/> in prose or SVG.
@@ -602,14 +663,18 @@ Reference values or terms by ID. Example comparison:
   "comparisons":{"effect":{"rows":[{"label":"Count","before":"1","after":{"value":"count"}}]}}
 Optional columns: ["Request","v1","v2"] beside rows.
 
-For an illustrated lead, use class="opening" on the first section. Its h2
-becomes compact context (symbol, snapshot); follow with a short example and
-a figure designed around the key relationship. At phone size, can you see
+For an illustrated lead, use class="opening" on the first section. Give it a
+meaningful h2 that says what the reader will learn. Put the symbol and snapshot
+in a compact scope note below it, then follow with a short example and a figure
+designed around the key relationship. At phone size, can you see
 the outcome without hunting or panning? At desktop size, does the information
 fill the space? Check the actual image, not just the bounding box. Reserve
-.workspace for the linked inspection surface. Use .flow with .edge
+.workspace for linked inspection. Place one trace directly inside it beside
+its initial source. Other sources can live elsewhere; the pane follows
+each step. Use .flow with .edge
 spans between buttons for responsive directional connectors.
-Author-native details/summary, figures and SVG can stand alone. Use .wide,
+Author-native details/summary, figures and SVG can stand alone. SVG font-size
+accepts nonnegative numbers, optionally with px, em, rem or %. Use .wide,
 .scroll (with tabindex="0"), .flow, .workspace (two columns), .decision, .ok,
 .error and .data. Give shapes text equivalents. See allowed TAGS and ATTRS
 in this script. Never interpolate repository values into markup or scripts.
@@ -643,7 +708,7 @@ class Arguments(argparse.Namespace):
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, epilog=GUIDE + "\nTags: " + " ".join(sorted(TAGS)) +
-                                     "\nAttributes (plus href, role, data-lines, ref): " +
+                                     "\nAttributes (plus href, role, data-lines, data-short, font-size, ref): " +
                                      " ".join(sorted(ATTRS)),
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)

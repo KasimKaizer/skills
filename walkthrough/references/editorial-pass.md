@@ -18,7 +18,7 @@ Identify passages where the reader must:
 
 Preserve natural sentence rhythm. Keep connected thoughts together when their relationship is easier to understand in one sentence.
 
-Evaluate whether each explanation communicates the mechanism, its purpose, and its observable consequences.
+Assess whether each explanation gives the reader enough to understand the mechanism, its purpose and consequences. Identify missing reasoning and unnecessary repetition. Preserve technical depth.
 
 Preserve technical meaning, necessary uncertainty, exact source excerpts, and literal output.
 

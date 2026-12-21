@@ -21,6 +21,45 @@
   const back = header?.querySelector("button");
   if (!header || !menu || !back) return;
 
+  /** @param {HTMLElement} el */
+  const ids = el => el.dataset.nodes?.split(" ") ?? [];
+  /** @param {string} id */
+  const sourceId = id => byId(id)?.dataset.lines?.split(":")[0];
+  /** @param {HTMLElement} source */
+  const origin = source => source.dataset.origin ?? source.id;
+
+  // A workspace may cite a listing elsewhere in the article. Project only its
+  // inert markup, before enhancing it; links still address the original.
+  const traces = all("[data-trace]", HTMLElement);
+  for (const trace of traces) {
+    const workspace = trace.parentElement;
+    if (!workspace?.matches(".workspace")) continue;
+    const referenced = all(".step[data-nodes]", HTMLElement, trace).flatMap(ids).map(sourceId);
+    for (const id of new Set(referenced)) {
+      const source = id && byId(id);
+      if (!source || source.parentElement === workspace) continue;
+      const copy = source.cloneNode(true);
+      if (!(copy instanceof HTMLElement)) continue;
+      copy.dataset.origin = source.id;
+      copy.removeAttribute("id");
+      for (const line of all("[id]", HTMLElement, copy)) {
+        line.dataset.origin = line.id;
+        line.removeAttribute("id");
+      }
+      trace.before(copy);
+    }
+  }
+
+  /** @param {HTMLElement} trace @param {string[]} stages */
+  function present(trace, stages) {
+    const workspace = trace.parentElement;
+    if (!workspace?.matches(".workspace")) return;
+    const wanted = new Set(stages.map(sourceId));
+    for (const source of all(":scope > .source", HTMLElement, workspace)) {
+      source.hidden = !wanted.has(origin(source));
+    }
+  }
+
   const excerpts = all(".source pre", HTMLPreElement);
   if (excerpts.length) {
     const checkOverflow = () => {
@@ -36,23 +75,38 @@
   const nodes = all("button[data-lines]", HTMLButtonElement);
   for (const node of nodes) node.disabled = false;
   const lines = all('.line[data-nodes]:not([data-nodes=""])', HTMLElement);
-  /** @param {HTMLElement} el */
-  const ids = el => el.dataset.nodes?.split(" ") ?? [];
   /** @type {string | null} */
   let selection = null;
-  /** @type {Map<Element, HTMLAnchorElement>} */
+  /** @type {Map<HTMLElement, HTMLAnchorElement>} */
   const stageLinks = new Map();
   for (const line of lines) {
     const source = line.closest(".source");
-    if (!source?.firstElementChild || stageLinks.has(source)) continue;
+    if (!(source instanceof HTMLElement) || !source.firstElementChild || stageLinks.has(source)) continue;
     const link = document.createElement("a");
     link.textContent = "Show stage";
     source.firstElementChild.append(link);
     stageLinks.set(source, link);
   }
 
+  // A link can reveal a second card without changing the live cursor.
+  let reference = /** @type {HTMLElement | null} */ (null);
+  /** @param {HTMLElement | null} target */
+  function showReference(target) {
+    if (reference) {
+      reference.hidden = true;
+      reference.removeAttribute("data-reference");
+    }
+    reference = target?.matches(".step[data-nodes][hidden]") ? target : null;
+    if (reference) {
+      reference.hidden = false;
+      reference.setAttribute("data-reference", "");
+    }
+  }
+
   function highlight() {
-    const active = new Set(all(".step[data-nodes]:not([hidden])", HTMLElement).flatMap(ids));
+    const live = all(".step[data-nodes]:not([hidden],[data-reference])", HTMLElement);
+    const active = new Set(live.flatMap(ids));
+    const executed = new Set(live.flatMap(step => step.dataset.execute?.split(" ") ?? []));
     for (const node of nodes) {
       node.classList.toggle("executing", active.has(node.id));
       node.classList.toggle("inspecting", node.id === selection);
@@ -60,7 +114,7 @@
     }
     const selected = selection ? byId(selection) : null;
     for (const [source, link] of stageLinks) {
-      if (selected?.dataset.lines?.startsWith(source.id + ":")) {
+      if (selected?.dataset.lines?.startsWith(origin(source) + ":")) {
         link.href = "#" + selected.id;
         link.title = selected.textContent ?? "";
       } else {
@@ -69,21 +123,33 @@
       }
     }
     for (const line of lines) {
-      line.classList.toggle("executing", ids(line).some(id => active.has(id)));
+      line.classList.toggle("executing", executed.has(origin(line)));
       line.classList.toggle("inspecting", selection !== null && ids(line).includes(selection));
     }
   }
 
   /** @param {string | null} id */
-  function inspect(id) {
-    selection = id === selection ? null : id;
+  function select(id) {
+    selection = id;
+    for (const trace of traces) {
+      const live = trace.querySelector(".step[data-nodes]:not([hidden],[data-reference])");
+      if (!(live instanceof HTMLElement)) continue;
+      const inspecting = id && all(".step[data-nodes]", HTMLElement, trace).some(step => ids(step).includes(id));
+      present(trace, inspecting && id ? [id] : ids(live));
+    }
     highlight();
+  }
+  /** @param {string | null} id */
+  function inspect(id) {
+    select(id === selection ? null : id);
   }
 
   for (const node of nodes) node.onclick = event => {
-    const line = lines.find(el => ids(el).includes(node.id));
+    const local = node.closest(".workspace");
+    const line = lines.find(el => local?.contains(el) && ids(el).includes(node.id))
+      ?? lines.find(el => ids(el).includes(node.id));
     const source = line?.closest(".source");
-    if (line && source?.id && event.isTrusted && selection !== node.id) {
+    if (line && source?.id && !line.closest("[hidden]") && event.isTrusted && selection !== node.id) {
       const bounds = line.getBoundingClientRect();
       if (!bounds.height || bounds.top < header.offsetHeight || bounds.bottom > innerHeight) {
         enter("#" + source.id);
@@ -111,18 +177,24 @@
     };
   }
 
-  for (const trace of all("[data-trace]", HTMLElement)) {
+  for (const trace of traces) {
     const steps = all(".step[data-nodes]", HTMLElement, trace);
     const controls = trace.querySelector(".controls");
     if (!(controls instanceof HTMLElement) || !steps.length) continue;
     const [prev, next, reset] = all("button", HTMLButtonElement, controls);
     if (!prev || !next || !reset) continue;
+    const hint = trace.querySelector(".trace-hint");
+    if (hint) hint.textContent = steps.length > 1
+      ? "Next advances the trace. Inspect a stage without advancing."
+      : "Select a stage to inspect its source.";
     controls.hidden = false;
     let current = 0;
     /** @param {number} i */
     function show(i) {
       if (i < 0 || i >= steps.length) return;
+      if (reference && trace.contains(reference)) showReference(null);
       current = i;
+      present(trace, ids(steps[i]));
       steps.forEach((step, index) => step.hidden = index !== current);
       prev.setAttribute("aria-disabled", String(i === 0));
       next.setAttribute("aria-disabled", String(i === steps.length - 1));
@@ -225,8 +297,8 @@
     current = index;
     chapters.forEach(({link}, i) => link.setAttribute("aria-current", i === index ? "location" : "false"));
     if (wide.matches) chapter.link.scrollIntoView({block:"nearest"});
-    if (locationLabel) locationLabel.textContent = chapter.section.classList.contains("opening")
-      ? "Overview" : chapter.link.textContent;
+    if (locationLabel) locationLabel.textContent = chapter.section.dataset.short ??
+      (chapter.section.classList.contains("opening") ? "Overview" : chapter.link.textContent);
     for (const arrow of arrows) {
       const neighbor = chapters[index + (arrow.matches(".earlier") ? -1 : 1)];
       arrow.hidden = !neighbor;
@@ -278,6 +350,7 @@
     remember();
     visit = ++serial;
     history.pushState({visit}, "", hash);
+    showReference(byId(hash.slice(1)));
     back.hidden = false;
   };
   /** @param {HTMLElement} target @param {ScrollLogicalPosition} block */
@@ -285,6 +358,8 @@
     for (let el = target.parentElement; el; el = el.parentElement) {
       if (el instanceof HTMLDetailsElement) el.open = true;
     }
+    const listing = target.closest(".source");
+    if (listing instanceof HTMLElement) listing.hidden = false;
     if (!target.hasAttribute("tabindex") && target.tabIndex < 0) target.tabIndex = -1;
     target.focus({preventScroll:true});
     target.scrollIntoView({block, inline:"nearest"});
@@ -318,11 +393,11 @@
     visit = typeof id === "number" && Number.isSafeInteger(id) && id >= 0 && id <= serial
       ? id : ++serial;
     const saved = visits.get(visit);
+    showReference(byId(location.hash.slice(1)));
     back.hidden = !visit;
     menu.open = wide.matches;
     if (saved) {
-      selection = saved.selection && byId(saved.selection) ? saved.selection : null;
-      highlight();
+      select(saved.selection && byId(saved.selection) ? saved.selection : null);
       const focus = !wide.matches && menu.contains(saved.focus) ? menu.querySelector("summary") : saved.focus;
       focus?.focus({preventScroll:true});
       const rect = saved.reading?.anchor.getBoundingClientRect();
@@ -333,6 +408,12 @@
     }
     orient();
   });
+
+  const initial = byId(location.hash.slice(1));
+  if (initial?.matches(".step[data-nodes]")) {
+    showReference(initial);
+    reveal(initial);
+  }
 
   // Sandboxed srcdoc has an opaque origin. Accept only a bounded height from
   // this document's own frame window, never markup or navigation commands.

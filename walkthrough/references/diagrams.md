@@ -24,7 +24,7 @@ Preserve the identity and position of unchanged elements across related figures,
 
 Name elements directly. Use the same terminology in diagrams, source excerpts, captions, and explanations.
 
-Label relationships with meaningful actions, conditions, or data names. Make direction unambiguous.
+Label branches with their outcomes. Show what each path skips and where paths rejoin. Make direction unambiguous.
 
 Explain unfamiliar notation through local annotations or a concise key. Make the reader's primary path through the figure understandable without repeatedly consulting a legend.
 
@@ -40,7 +40,7 @@ Use straight, curved, or orthogonal connectors according to the relationships an
 
 ## Explain transformations
 
-Show concrete values and intermediate states. Identify what each operation reads, changes and leaves untouched. Label the read snapshot separately when it differs from the state being updated.
+Show concrete values and intermediate states. Identify who reads which version, when, and what changes or stays untouched. Distinguish resource lifetime from bookkeeping, and internal results from observable effects.
 
 Distinguish conceptual representations from physical runtime representations.
 
