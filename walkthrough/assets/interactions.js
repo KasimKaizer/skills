@@ -1,15 +1,50 @@
 "use strict";
 (() => {
-  const all = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+  /**
+   * @template {Element} T
+   * @param {string} selector
+   * @param {new () => T} type
+   * @param {ParentNode} root
+   */
+  function all(selector, type, root = document) {
+    /** @type {T[]} */
+    const matches = [];
+    for (const el of root.querySelectorAll(selector)) {
+      if (el instanceof type) matches.push(el);
+    }
+    return matches;
+  }
+  /** @param {string} id */
   const byId = id => document.getElementById(id);
-  const nodes = all('button[data-lines]');
-  const lines = all('.line[data-nodes]:not([data-nodes=""])');
-  const ids = el => el.dataset.nodes.split(" ");
+  const header = document.querySelector("header");
+  const menu = header?.querySelector("details");
+  const back = header?.querySelector("button");
+  if (!header || !menu || !back) return;
+
+  const excerpts = all(".source pre", HTMLPreElement);
+  if (excerpts.length) {
+    const checkOverflow = () => {
+      for (const pre of excerpts) pre.toggleAttribute("data-overflow", pre.scrollWidth > pre.clientWidth + 1);
+    };
+    const observer = new ResizeObserver(checkOverflow);
+    for (const pre of excerpts) observer.observe(pre);
+    addEventListener("resize", checkOverflow);
+    document.fonts.addEventListener("loadingdone", checkOverflow);
+    checkOverflow();
+  }
+
+  const nodes = all("button[data-lines]", HTMLButtonElement);
+  for (const node of nodes) node.disabled = false;
+  const lines = all('.line[data-nodes]:not([data-nodes=""])', HTMLElement);
+  /** @param {HTMLElement} el */
+  const ids = el => el.dataset.nodes?.split(" ") ?? [];
+  /** @type {string | null} */
   let selection = null;
+  /** @type {Map<Element, HTMLAnchorElement>} */
   const stageLinks = new Map();
   for (const line of lines) {
     const source = line.closest(".source");
-    if (stageLinks.has(source)) continue;
+    if (!source?.firstElementChild || stageLinks.has(source)) continue;
     const link = document.createElement("a");
     link.textContent = "Show stage";
     source.firstElementChild.append(link);
@@ -17,16 +52,17 @@
   }
 
   function highlight() {
-    const active = new Set(all(".step:not([hidden])").flatMap(ids));
+    const active = new Set(all(".step[data-nodes]:not([hidden])", HTMLElement).flatMap(ids));
     for (const node of nodes) {
       node.classList.toggle("executing", active.has(node.id));
       node.classList.toggle("inspecting", node.id === selection);
       node.setAttribute("aria-pressed", String(node.id === selection));
     }
+    const selected = selection ? byId(selection) : null;
     for (const [source, link] of stageLinks) {
-      if (selection && byId(selection).dataset.lines.startsWith(source.id + ":")) {
-        link.href = "#" + selection;
-        link.title = byId(selection).textContent;
+      if (selected?.dataset.lines?.startsWith(source.id + ":")) {
+        link.href = "#" + selected.id;
+        link.title = selected.textContent ?? "";
       } else {
         link.removeAttribute("href");
         link.removeAttribute("title");
@@ -34,10 +70,11 @@
     }
     for (const line of lines) {
       line.classList.toggle("executing", ids(line).some(id => active.has(id)));
-      line.classList.toggle("inspecting", ids(line).includes(selection));
+      line.classList.toggle("inspecting", selection !== null && ids(line).includes(selection));
     }
   }
 
+  /** @param {string | null} id */
   function inspect(id) {
     selection = id === selection ? null : id;
     highlight();
@@ -45,20 +82,26 @@
 
   for (const node of nodes) node.onclick = event => {
     const line = lines.find(el => ids(el).includes(node.id));
-    const bounds = line.getBoundingClientRect();
-    const jump = event.isTrusted && selection !== node.id &&
-      (!bounds.height || bounds.top < header.offsetHeight || bounds.bottom > innerHeight);
-    if (jump) enter("#" + line.closest(".source").id);
+    const source = line?.closest(".source");
+    if (line && source?.id && event.isTrusted && selection !== node.id) {
+      const bounds = line.getBoundingClientRect();
+      if (!bounds.height || bounds.top < header.offsetHeight || bounds.bottom > innerHeight) {
+        enter("#" + source.id);
+        inspect(node.id);
+        reveal(line, "center");
+        return;
+      }
+    }
     inspect(node.id);
-    if (jump) reveal(line, "center");
   };
   for (const line of lines) {
     line.tabIndex = 0;
     line.setAttribute("role", "button");
-    line.title = "Inspect: " + ids(line).map(id => byId(id).textContent).join(", ");
+    line.title = "Inspect: " + ids(line).map(id => byId(id)?.textContent ?? id).join(", ");
     line.onclick = () => {
       const targets = ids(line);
-      inspect(targets[targets.indexOf(selection) + 1] || selection);
+      const index = selection === null ? -1 : targets.indexOf(selection);
+      inspect(targets[index + 1] ?? selection);
     };
     line.onkeydown = e => {
       if (e.key === " " || e.key === "Enter") {
@@ -68,12 +111,15 @@
     };
   }
 
-  for (const trace of all(".trace")) {
-    const steps = all(".step", trace);
+  for (const trace of all("[data-trace]", HTMLElement)) {
+    const steps = all(".step[data-nodes]", HTMLElement, trace);
     const controls = trace.querySelector(".controls");
-    const [prev, next, reset] = all("button", controls);
+    if (!(controls instanceof HTMLElement) || !steps.length) continue;
+    const [prev, next, reset] = all("button", HTMLButtonElement, controls);
+    if (!prev || !next || !reset) continue;
     controls.hidden = false;
     let current = 0;
+    /** @param {number} i */
     function show(i) {
       if (i < 0 || i >= steps.length) return;
       current = i;
@@ -89,44 +135,56 @@
   }
   highlight();
 
-  for (const quiz of all(".quiz")) {
-    const choices = all("button", quiz);
-    const feedback = all("p", quiz);
+  for (const quiz of all("[data-quiz]", HTMLElement)) {
+    // Enhance the native self-check without duplicating answers or state.
+    const choices = all("details", HTMLDetailsElement, quiz).flatMap(details => {
+      const summary = details.querySelector("summary");
+      const feedback = details.querySelector("p");
+      if (!summary || !feedback) return [];
+      const button = document.createElement("button");
+      button.textContent = summary.textContent;
+      details.replaceWith(button, feedback);
+      return [{button, feedback}];
+    });
+    if (!choices.length) continue;
     const retry = document.createElement("button");
     retry.textContent = "Retry";
     quiz.append(retry);
+    /** @param {number} index */
     function choose(index) {
-      choices.forEach((button, i) => {
+      choices.forEach(({button, feedback}, i) => {
         button.setAttribute("aria-pressed", String(index === i));
-        feedback[i].hidden = index !== i;
+        feedback.hidden = index !== i;
       });
       retry.hidden = index === -1;
     }
-    choices.forEach((button, i) => {
+    choices.forEach(({button, feedback}, i) => {
       button.onclick = () => choose(i);
-      feedback[i].setAttribute("role", "status");
+      feedback.setAttribute("role", "status");
     });
     retry.onclick = () => {
       choose(-1);
-      choices[0].focus();
+      choices[0].button.focus();
     };
     choose(-1);
   }
 
-  const header = document.querySelector("header");
-  const menu = header.querySelector("details");
-  const back = header.querySelector("button");
-  const links = all("nav a", header);
-  const sections = links.map(a => byId(a.hash.slice(1)));
+  const chapters = all("nav a", HTMLAnchorElement, header).flatMap(link => {
+    const section = byId(link.hash.slice(1));
+    return section ? [{link, section}] : [];
+  });
+  const locationLabel = header.querySelector(".location");
+  const arrows = all("a.earlier, a.later", HTMLAnchorElement, header);
   const wide = matchMedia("(min-width: 1240px)");
-  function layout() {
+  const layout = () => {
     menu.classList.toggle("rail", wide.matches);
     menu.open = wide.matches;
-  }
+  };
   wide.addEventListener("change", layout);
   layout();
-  for (const section of sections) {
+  for (const {section} of chapters) {
     const heading = section.querySelector("h2");
+    if (!heading) continue;
     const anchor = document.createElement("a");
     anchor.href = "#" + section.id;
     anchor.textContent = "#";
@@ -134,55 +192,98 @@
     anchor.setAttribute("aria-label", "Link to " + heading.textContent);
     heading.append(anchor);
   }
+  const readingEdge = () => {
+    const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+    return Number.isFinite(padding) ? padding : header.offsetHeight;
+  };
+  // Only follow a control or inspection that was on screen before reflow.
+  /** @type {{anchor: HTMLElement, top: number, width: number, height: number} | null} */
+  let reflowAnchor = null;
+  const trackReflow = () => {
+    /** @param {HTMLElement | null} anchor */
+    const visible = anchor => {
+      const r = anchor?.getBoundingClientRect();
+      return anchor && r?.height && r.width && r.top >= header.offsetHeight && r.bottom <= innerHeight &&
+        r.right > 0 && r.left < innerWidth ? {anchor, top: r.top, width: innerWidth, height: innerHeight} : null;
+    };
+    const focus = document.activeElement;
+    const control = focus instanceof HTMLElement && focus.tabIndex >= 0 && focus.closest("main") ? focus : null;
+    reflowAnchor = visible(control) ?? visible(selection ? byId(selection) : null);
+  };
   let current = -1;
   function orient() {
+    trackReflow();
+    const edge = readingEdge();
     let index = 0;
-    for (let i = 1; i < sections.length; ++i) {
-      if (sections[i].getBoundingClientRect().top <= header.offsetHeight + 40) index = i;
+    for (let i = 1; i < chapters.length; ++i) {
+      if (chapters[i].section.getBoundingClientRect().top <= edge + 1) index = i;
     }
     if (scrollY && scrollY + innerHeight >= document.documentElement.scrollHeight - 1)
-      index = sections.length - 1;
-    if (current === index) return;
+      index = chapters.length - 1;
+    const chapter = chapters[index];
+    if (!chapter || current === index) return;
     current = index;
-    links.forEach((a, i) => a.setAttribute("aria-current", i === index ? "location" : "false"));
-    if (wide.matches) links[index].scrollIntoView({block:"nearest"});
-    const locationLabel = sections[index].classList.contains("opening")
-      ? "Overview" : links[index].textContent;
-    header.querySelector(".location").textContent = locationLabel;
-    for (const [el, i] of [[".earlier", index - 1], [".later", index + 1]]) {
-      const arrow = header.querySelector(el);
-      arrow.hidden = !links[i];
-      if (links[i]) arrow.href = links[i].hash;
+    chapters.forEach(({link}, i) => link.setAttribute("aria-current", i === index ? "location" : "false"));
+    if (wide.matches) chapter.link.scrollIntoView({block:"nearest"});
+    if (locationLabel) locationLabel.textContent = chapter.section.classList.contains("opening")
+      ? "Overview" : chapter.link.textContent;
+    for (const arrow of arrows) {
+      const neighbor = chapters[index + (arrow.matches(".earlier") ? -1 : 1)];
+      arrow.hidden = !neighbor;
+      if (neighbor) arrow.href = neighbor.link.hash;
     }
   }
   addEventListener("scroll", orient, {passive: true});
-  addEventListener("resize", orient);
+  document.addEventListener("click", trackReflow);
+  document.addEventListener("focusin", trackReflow);
+  document.addEventListener("focusout", trackReflow);
+  addEventListener("resize", () => {
+    if (reflowAnchor && (reflowAnchor.width !== innerWidth || reflowAnchor.height !== innerHeight)) {
+      const {anchor, top: oldTop} = reflowAnchor;
+      if (anchor === document.activeElement || anchor.id === selection) {
+        const r = anchor.getBoundingClientRect();
+        const top = Math.max(header.offsetHeight + 8, Math.min(oldTop, innerHeight - r.height - 8));
+        if (r.height && r.top !== top) scrollBy(0, r.top - top);
+      }
+    }
+    orient();
+  });
   orient();
 
   // Browser history selects a reading context. Live execution and answers
   // belong to the lesson, not to a particular visit.
   history.scrollRestoration = "manual";
+  /** @typedef {{y: number, selection: string | null, focus: HTMLElement | SVGElement | null, reading: {anchor: Element, top: number} | null}} Visit */
+  /** @type {Map<number, Visit>} */
   const visits = new Map();
   let visit = 0, serial = 0;
   history.replaceState({visit}, "");
   function remember() {
-    const focus = document.activeElement;
-    // Preserve the on-screen reading position if a resize or disclosure
-    // changes the height above the link while the reader is away.
-    const rect = focus.getBoundingClientRect();
-    const anchor = focus.closest("main") && rect.height &&
-      rect.bottom > header.offsetHeight && rect.top < innerHeight ? focus : null;
-    visits.set(visit, {y: scrollY, selection, focus, anchor, top: rect.top});
+    const active = document.activeElement;
+    const focus = active instanceof HTMLElement || active instanceof SVGElement ? active : null;
+    // Header focus tells us where to resume tabbing, not what we were reading.
+    const edge = readingEdge();
+    /** @param {Element} el */
+    const visible = el => {
+      const r = el.getBoundingClientRect();
+      return r.height && r.bottom > edge && r.top < innerHeight;
+    };
+    const anchor = focus?.closest("main") && visible(focus) ? focus :
+      all("main > h1, main section > *", Element).find(visible);
+    const reading = anchor ? {anchor, top: anchor.getBoundingClientRect().top} : null;
+    visits.set(visit, {y: scrollY, selection, focus, reading});
   }
-  function enter(hash) {
+  /** @param {string} hash */
+  const enter = hash => {
     remember();
     visit = ++serial;
     history.pushState({visit}, "", hash);
     back.hidden = false;
-  }
+  };
+  /** @param {HTMLElement} target @param {ScrollLogicalPosition} block */
   function reveal(target, block = "start") {
     for (let el = target.parentElement; el; el = el.parentElement) {
-      if (el.tagName === "DETAILS") el.open = true;
+      if (el instanceof HTMLDetailsElement) el.open = true;
     }
     if (!target.hasAttribute("tabindex") && target.tabIndex < 0) target.tabIndex = -1;
     target.focus({preventScroll:true});
@@ -190,34 +291,42 @@
   }
   back.onclick = () => history.back();
   document.addEventListener("click", event => {
-    const a = event.target.closest('a[href^="#"]');
-    if (!wide.matches && (!menu.contains(event.target) || a)) menu.open = false;
-    if (!a || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const origin = event.target;
+    if (!(origin instanceof Element)) return;
+    const a = origin.closest('a[href^="#"]');
+    if (!wide.matches && !menu.contains(origin)) menu.open = false;
+    if (!(a instanceof HTMLAnchorElement) || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const target = byId(a.hash.slice(1));
     if (!target) return;
     event.preventDefault();
     enter(a.hash);
+    if (!wide.matches) menu.open = false;
     reveal(target);
     orient();
   });
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && menu.open && !wide.matches) {
       menu.open = false;
-      menu.querySelector("summary").focus();
+      menu.querySelector("summary")?.focus();
     }
   });
   addEventListener("popstate", event => {
     remember();
-    visit = event.state?.visit ?? ++serial;
+    /** @type {unknown} */
+    const state = event.state;
+    const id = state && typeof state === "object" && "visit" in state ? state.visit : null;
+    visit = typeof id === "number" && Number.isSafeInteger(id) && id >= 0 && id <= serial
+      ? id : ++serial;
     const saved = visits.get(visit);
     back.hidden = !visit;
     menu.open = wide.matches;
     if (saved) {
       selection = saved.selection && byId(saved.selection) ? saved.selection : null;
       highlight();
-      saved.focus?.focus({preventScroll:true});
-      const rect = saved.anchor?.getBoundingClientRect();
-      scrollTo(0, rect?.height ? scrollY + rect.top - saved.top : saved.y);
+      const focus = !wide.matches && menu.contains(saved.focus) ? menu.querySelector("summary") : saved.focus;
+      focus?.focus({preventScroll:true});
+      const rect = saved.reading?.anchor.getBoundingClientRect();
+      scrollTo(0, saved.reading && rect?.height ? scrollY + rect.top - saved.reading.top : saved.y);
     } else {
       const target = byId(location.hash.slice(1));
       if (target) reveal(target);
@@ -227,16 +336,30 @@
 
   // Sandboxed srcdoc has an opaque origin. Accept only a bounded height from
   // this document's own frame window, never markup or navigation commands.
-  const frames = all("iframe[sandbox]");
+  const frames = all("iframe[sandbox]", HTMLIFrameElement);
   if (frames.length) addEventListener("message", event => {
-    const height = event.data?.walkthroughHeight;
-    if (event.origin !== "null" || !Number.isSafeInteger(height) || height < 1) return;
+    if (event.origin !== "null" || !event.source) return;
+    /** @type {unknown} */
+    const data = event.data;
+    if (!data || typeof data !== "object" || !("walkthroughHeight" in data)) return;
+    const height = data.walkthroughHeight;
+    if (typeof height !== "number" || !Number.isSafeInteger(height) || height < 1) return;
     const frame = frames.find(el => el.contentWindow === event.source);
-    if (frame) frame.style.height = Math.min(height, 4096) + "px";
+    if (frame) {
+      const size = Math.min(height, 4096) + "px";
+      if (frame.style.height !== size) frame.style.height = size;
+    }
   });
   for (const frame of frames) {
-    const request = () => frame.contentWindow.postMessage("measure", "*");
+    const request = () => frame.contentWindow?.postMessage("measure", "*");
     frame.addEventListener("load", request);
+    // A height update also notifies the observer; only remeasure on width changes.
+    let width = -1;
+    new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width === width) return;
+      width = entry.contentRect.width;
+      request();
+    }).observe(frame);
     request();
   }
 })();

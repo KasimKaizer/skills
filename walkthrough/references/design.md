@@ -12,4 +12,4 @@ Include five to ten optional interactive questions that require reasoning about 
 
 Place questions near the relevant material. Allow retries and collective review without duplicating state. Keep progress independent of answers.
 
-Use labels and shapes alongside color. Provide keyboard controls, visible focus, text equivalents, reader-controlled motion and reduced-motion support. At narrow widths, reflow prose and controls. Keep necessary diagram scrolling local. Preserve the essential explanations, figures and excerpts without JavaScript.
+Use labels and shapes alongside color. Provide keyboard controls, visible focus, text equivalents, reader-controlled motion and reduced-motion support. At narrow widths, reflow prose and controls. Keep necessary diagram scrolling local. Start with a fully styled reading path: native navigation, figures, source, trace steps and expandable answers. Enhance it with JavaScript.

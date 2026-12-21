@@ -40,7 +40,7 @@ Use straight, curved, or orthogonal connectors according to the relationships an
 
 ## Explain transformations
 
-Show concrete values and intermediate states. Make the reader able to identify what entered an operation, what changed, what remained unchanged, and what emerged.
+Show concrete values and intermediate states. Identify what each operation reads, changes and leaves untouched. Label the read snapshot separately when it differs from the state being updated.
 
 Distinguish conceptual representations from physical runtime representations.
 

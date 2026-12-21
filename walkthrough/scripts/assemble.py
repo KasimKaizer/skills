@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Build one portable walkthrough from an authored fragment and inert records."""
+from __future__ import annotations
+
 import argparse
 import base64
 import hashlib
@@ -9,36 +11,41 @@ import os
 from pathlib import Path
 import re
 import tempfile
+from typing import TypedDict
 import xml.etree.ElementTree as ET
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
 
 
-def require(condition, message):
+def require(condition: object, message: str) -> None:
     if not condition:
         raise ValueError(message)
 
 
-def local(path):
+def local(path: Path) -> Path:
     require(path.is_file() and not path.is_symlink(), f"{path}: need a local file")
     return path
 
 
-def read(path):
+def read(path: Path) -> str:
     return string(local(path).read_text(encoding="utf-8"), str(path))
 
 
-def script_hash(script):
+def script_hash(script: str) -> str:
     digest = hashlib.sha256(script.encode()).digest()
     return "'sha256-" + base64.b64encode(digest).decode() + "'"
 
 
-def assets():
-    styles, licenses = [], []
-    for name, family in (("inter", "Inter"), ("jetbrains-mono", "JetBrains")):
+def assets() -> dict[str, str]:
+    styles: list[str] = []
+    licenses: list[str] = []
+    for name, family, digest in (
+        ("inter", "Inter", "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90"),
+        ("jetbrains-mono", "JetBrains", "18be452724bfdc236c074ca94a249a7f41a86752c7d04ab258ce9ed5651f6a7e"),
+    ):
         file = ASSETS / (name + ".woff2")
         font = local(file).read_bytes()
-        require(font.startswith(b"wOF2"), f"{file}: expected WOFF2")
+        require(hashlib.sha256(font).hexdigest() == digest, f"{file}: damaged or unexpected font")
         data = base64.b64encode(font).decode()
         styles.append(f"@font-face{{font-family:{family};font-weight:100 800;"
                       f"font-display:swap;src:url(data:font/woff2;base64,{data})}}")
@@ -51,27 +58,45 @@ def assets():
                 policy=script_hash(script))
 
 
-def unique(pairs):
-    result = {}
+def unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
     for key, value in pairs:
         require(key not in result, f"records.json: duplicate {key}")
         result[key] = value
     return result
 
 
-def string(value, where):
-    require(isinstance(value, str) and value.strip() and "\0" not in value,
-            f"{where}: expected nonempty text without NUL")
-    value.encode("utf-8")
+def string(value: object, where: str, *, literal: bool = False) -> str:
+    if not isinstance(value, str) or not (value if literal else value.strip()) or "\0" in value:
+        raise ValueError(f"{where}: expected nonempty text without NUL")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ValueError(f"{where}: invalid Unicode at character {exc.start}") from exc
     return value
 
 
-def fields(obj, where, required, optional=""):
-    require(isinstance(obj, dict), f"{where}: expected object")
+def record_object(value: object, where: str) -> dict[str, object]:
+    if not isinstance(value, dict):
+        raise ValueError(f"{where}: expected object")
+    # JSON objects already have string keys (and unique() checks for duplicates).
+    return value
+
+
+def record_array(value: object, message: str) -> list[object]:
+    if not isinstance(value, list):
+        raise ValueError(message)
+    return value
+
+
+def fields(value: object, where: str, required: str, optional: str = "") -> dict[str, object]:
+    obj = record_object(value, where)
     for name in required.split():
         require(name in obj, f"{where}: missing {name}")
+    allowed = required.split() + optional.split()
     for name in obj:
-        require(name in required.split() + optional.split(), f"{where}: unexpected {name}")
+        require(name in allowed, f"{where}: unexpected {name}")
+    return obj
 
 
 # Catch author errors, not a sanitizer. Target data never enters this parser.
@@ -85,19 +110,42 @@ stroke-linejoin d points x y rx ry x1 x2 y1 y2 r cx cy transform text-anchor
 dominant-baseline marker-end marker-start markerWidth markerHeight refX refY orient""".split())
 
 
-def link(target, label):
+ROLES: tuple[str, ...] = tuple("img group note region presentation list listitem".split())
+TABLE_CHILDREN = {
+    "table": {"caption", "thead", "tbody", "tr"},
+    "thead": {"tr"}, "tbody": {"tr"}, "tr": {"td", "th"},
+}
+TABLE_PARTS: set[str] = set.union(*TABLE_CHILDREN.values())
+
+
+def check_tree(parent: ET.Element[str], ancestors: tuple[str, ...] = ()) -> None:
+    # Reject shapes the HTML parser would discard or reparent.
+    for node in parent:
+        tag = node.tag
+        where = f"lesson.html: invalid nesting of <{tag}> in <{parent.tag}>"
+        if tag in TABLE_PARTS or parent.tag in TABLE_CHILDREN:
+            require(tag in TABLE_CHILDREN.get(parent.tag, ()), where)
+        if tag in ("a", "button"):
+            require(not {"a", "button"}.intersection(ancestors), where)
+        if "p" in ancestors:
+            require(tag not in "p section h2 h3 h4 div ul ol li pre blockquote dl dt dd aside figure figcaption details table hr".split(), where)
+        check_tree(node, ancestors + (tag,))
+
+
+def link(target: str, label: str) -> str:
     return f'<a href="#{target}">{escape(label)}</a>'
 
 
 # Lightweight lexical cues, not language parsing. Never normalize source tokens.
-TOKEN = re.compile(r"""(?P<comment>\#.*|//.*)|(?P<literal>"[^"]*"|'[^']*'|\b\d+\b)"""
+TOKEN: re.Pattern[str] = re.compile(r"""(?P<comment>\#.*|//.*)|(?P<literal>"[^"]*"|'[^']*'|\b\d+\b)"""
                    r"|(?P<keyword>\b(?:def|if|return|else|for|while|in|break|continue|"
                    r"from|import|try|except|raise|function|const|let|var|class|async|await|"
                    r"func|fn|pub|type|struct|SELECT|FROM|WHERE|JOIN|ON)\b)")
 
 
-def highlight(line):
-    result, start = [], 0
+def highlight(line: str) -> str:
+    result: list[str] = []
+    start = 0
     for match in TOKEN.finditer(line):
         result.append(escape(line[start:match.start()]))
         result.append(f'<span class="{match.lastgroup}">{escape(match[0])}</span>')
@@ -106,76 +154,127 @@ def highlight(line):
     return "".join(result).replace("\r", "&#13;")
 
 
+class Facts:
+    """Resolve author references to plain text. Escape once at the output boundary."""
+
+    def __init__(self, values: dict[str, object], terms: dict[str, object]) -> None:
+        self.text: dict[str, str] = {}
+        self.used: set[str] = set()
+        for key, value in values.items():
+            self.text[key] = string(value, key)
+        for key, raw in terms.items():
+            term = fields(raw, key, "label definition")
+            self.text[key] = string(term["label"], key + ".label")
+            self.text[key + ".definition"] = string(term["definition"], key + ".definition")
+
+    def get(self, key: str, where: str) -> str:
+        require(key in self.text, f"{where}: unknown value {key}")
+        self.used.add(key.split(".")[0])
+        return self.text[key]
+
+    def resolve(self, item: object, where: str) -> str:
+        items: list[object] = item if isinstance(item, list) else [item]
+        parts: list[str] = []
+        for part in items:
+            if isinstance(part, dict):
+                ref = fields(part, where, "value")
+                parts.append(self.get(string(ref["value"], where), where))
+            else:
+                parts.append(string(part, where, literal=True))
+        return string("".join(parts), where)
+
+
+class Source(TypedDict):
+    path: str
+    start: int
+    end: int
+    revision: str
+    redacted: bool
+    text: str
+
+
 class Lesson:
-    def __init__(self, workspace):
+    def __init__(self, workspace: Path) -> None:
         fragment = read(workspace / "lesson.html")
-        require("@@" not in fragment, "lesson.html: unresolved template token")
+        require(not re.search(r"@@\w+@@", fragment), "lesson.html: unresolved template token")
         try:
-            self.root = ET.fromstring("<article>" + fragment + "</article>")
+            self.root: ET.Element[str] = ET.fromstring("<article>" + fragment + "</article>")
         except ET.ParseError as exc:
             raise ValueError(f"lesson.html (XML fragment): {exc}") from exc
-        self.data = json.loads(read(workspace / "records.json"), object_pairs_hook=unique)
-        self.workspace = workspace
-        self.demo_hashes = []
-        kinds = "values quizzes sources traces comparisons demos"
-        fields(self.data, "records.json", "title quizzes", kinds)
-        string(self.data["title"], "title")
-        self.index, self.used = [], set()
-        self.ids, self.kinds = {}, {}
+        raw: object = json.loads(read(workspace / "records.json"), object_pairs_hook=unique)
+        self.workspace: Path = workspace
+        self.demo_hashes: list[str] = []
+        kinds = "values terms quizzes sources traces comparisons demos"
+        data = fields(raw, "records.json", "title quizzes", kinds)
+        self.title: str = string(data["title"], "title")
+        self.index: list[str] = []
+        self.used: set[str] = set()
+        self.ids: dict[str, str] = {}
+        self.kinds: dict[str, str] = {}
+        self.groups: dict[str, dict[str, object]] = {}
         for kind in kinds.split():
-            group = self.data.get(kind, {})
-            require(isinstance(group, dict), f"{kind}: expected object")
+            group = record_object(data.get(kind, {}), kind)
+            self.groups[kind] = group
             if kind == "quizzes":
                 require(5 <= len(group) <= 10, "quizzes: supply 5–10 questions")
             for key in group:
                 self.register(key, kind)
                 self.kinds[key] = kind
-        self.lines = {}
-        for key, source in self.data.get("sources", {}).items():
-            fields(source, key, "path start end revision redacted text")
+        self.facts: Facts = Facts(self.groups["values"], self.groups["terms"])
+        self.lines: dict[str, tuple[str, int, int]] = {}
+        self.sources: dict[str, Source] = {}
+        for key, entry in self.groups["sources"].items():
+            source = fields(entry, key, "path start end revision redacted text")
             path = string(source["path"], key + ".path")
             require(not any(part in ("", ".", "..") for part in path.split("/"))
                     and "\\" not in path and not re.match("[a-zA-Z]:", path),
                     f"{key}.path: expected repository-relative path")
-            string(source["revision"], key + ".revision")
-            require(type(source["redacted"]) is bool, f"{key}.redacted: expected boolean")
-            text = string(source["text"], key + ".text")
+            revision = string(source["revision"], key + ".revision")
+            redacted = source["redacted"]
+            if type(redacted) is not bool:
+                raise ValueError(f"{key}.redacted: expected boolean")
+            text = string(source["text"], key + ".text", literal=True)
             start, end = source["start"], source["end"]
-            require(type(start) is type(end) is int and 0 < start <= end
-                    and end - start == text.removesuffix("\n").count("\n"),
-                    f"{key}: start/end must match excerpt lines")
+            if (type(start) is not int or type(end) is not int or not 0 < start <= end
+                    or end - start != text.removesuffix("\n").count("\n")):
+                raise ValueError(f"{key}: start/end must match excerpt lines")
+            self.sources[key] = Source(path=path, start=start, end=end, revision=revision,
+                                       redacted=redacted, text=text)
         for node in self.root.iter():
             if "id" in node.attrib:
-                self.register(node.get("id"), node.tag)
+                self.register(node.attrib["id"], node.tag)
         require(self.root.findall("section"), "lesson.html: need a top-level section")
         for section in self.root.findall("section"):
+            key = section.get("id")
             heading = section.find("h2")
-            require(section.get("id") and heading is not None and not len(heading),
-                    "section: supply id and plain h2")
-            string(heading.text, section.get("id") + ".h2")
+            if not key or heading is None or len(heading):
+                raise ValueError("section: supply id and plain h2")
+            string(heading.text, key + ".h2")
+        check_tree(self.root)
         for node in list(self.root.iter())[1:]:
             self.validate_tag(node)
 
-    def register(self, key, kind):
+    def register(self, key: str, kind: str) -> None:
         require(re.fullmatch("[a-z][a-z0-9-]*", key) and not key.startswith("wt-"),
                 f"{kind}: invalid or reserved ID {key}")
         require(key not in self.ids, f"{kind}: duplicate ID {key}")
         self.ids[key] = kind
 
-    def validate_tag(self, node):
+    def validate_tag(self, node: ET.Element[str]) -> None:
         tag = node.tag
         where = f"lesson.html <{tag}>"
         require(tag in TAGS, f"{where}: unsupported element")
         for name, value in node.items():
             if name == "href" and tag == "a":
                 if value.startswith("#"):
-                    require(value[1:] in self.ids and self.ids[value[1:]] != "values",
+                    require(value in ("#wt-start", "#wt-review") or
+                            (value[1:] in self.ids and self.ids[value[1:]] not in ("values", "terms")),
                             f"{where} href: unknown target {value}")
                 else:
-                    require(re.fullmatch(r"https://[A-Za-z0-9.-]+/[^\s\\]*", value),
+                    require(re.fullmatch(r"https://[A-Za-z0-9.-]+(?:/[^\s\\]*)?", value),
                             f"{where}: expected #id or https href")
             elif name == "role":
-                require(value in ("img", "group", "note", "region", "presentation", "list", "listitem"),
+                require(value in ROLES,
                         f"{where}: invalid role {value}")
             elif (tag, name) in (("slot", "ref"), ("button", "data-lines")):
                 continue
@@ -193,22 +292,19 @@ class Lesson:
             key = node.get("id")
             spec = node.get("data-lines", "")
             match = re.fullmatch(r"([a-z][a-z0-9-]*):(\d+)(?:-(\d+))?", spec)
-            require(key and match, f"{where}: need id and data-lines=source:first-last, got {spec}")
-            source = self.data.get("sources", {}).get(match[1])
+            if not key or match is None:
+                raise ValueError(f"{where}: need id and data-lines=source:first-last, got {spec}")
+            source = self.sources.get(match[1])
             lo, hi = int(match[2]), int(match[3] or match[2])
-            require(source and source["start"] <= lo <= hi <= source["end"],
+            require(source is not None and source["start"] <= lo <= hi <= source["end"],
                     f"{where}: invalid range {spec}")
             self.lines[key] = (match[1], lo, hi)
 
-    def value(self, item, where):
-        if isinstance(item, dict):
-            fields(item, where, "value")
-            key = string(item["value"], where)
-            require(self.kinds.get(key) == "values", f"{where}: unknown value {key}")
-            return self.slot(key)
-        return escape(string(item, where))
+    def value(self, item: object, where: str) -> str:
+        return escape(self.facts.resolve(item, where))
 
-    def source(self, key, source):
+    def source(self, key: str) -> str:
+        source = self.sources[key]
         first = source["start"]
         name = f'{escape(source["path"])}:{first}–{source["end"]}'
         status = " · redacted" if source["redacted"] else ""
@@ -218,148 +314,168 @@ class Lesson:
             targets = [node for node, (src, lo, hi) in self.lines.items()
                        if src == key and lo <= number <= hi]
             refs = " ".join(targets)
-            rows.append(f'<span class="line" data-number="{number}" data-nodes="{refs}">'
+            rows.append(f'<span class="line" id="wt-line-{key}-{number}" data-number="{number}" data-nodes="{refs}">'
                         f'{highlight(line)}</span>')
         code = "\n".join(rows) + ("\n" if source["text"].endswith("\n") else "")
         return (f'<div id="{key}" class="source"><div>{name} · '
                 f'{escape(source["revision"])}{status}</div>'
                 f'<pre tabindex="0"><code>{code}</code></pre></div>')
 
-    def trace(self, key, trace):
-        fields(trace, key, "kind steps")
-        steps, kind = trace["steps"], trace["kind"]
-        require(kind in ("recorded run", "reconstruction", "bounded simulation"),
-                f"{key}: unknown trace kind")
-        require(isinstance(steps, list) and steps, f"{key}: need at least one step")
-        cards = []
-        operations = []
-        for i, step in enumerate(steps):
+    def trace(self, key: str, record: object) -> str:
+        trace = fields(record, key, "kind steps")
+        kind = trace["kind"]
+        if not isinstance(kind, str) or kind not in ("recorded run", "reconstruction", "bounded simulation"):
+            raise ValueError(f"{key}: unknown trace kind")
+        step_error = f"{key}: need at least one step"
+        entries = record_array(trace["steps"], step_error)
+        require(entries, step_error)
+        cards: list[str] = []
+        steps: list[dict[str, object]] = []
+        operations: list[str] = []
+        for i, entry in enumerate(entries):
             where = f"{key}.steps[{i}]"
-            fields(step, where, "nodes operation input before after output")
+            step = fields(entry, where, "nodes operation input before after output")
+            steps.append(step)
             operations.append(self.value(step["operation"], where + ".operation"))
         operations.append("Done")
         for i, step in enumerate(steps):
             where = f"{key}.steps[{i}]"
-            nodes = step["nodes"]
-            require(isinstance(nodes, list) and nodes, f"{where}: need diagram nodes")
-            sources = []
-            for node in nodes:
-                require(string(node, where) in self.lines, f"{where}: unknown node {node}")
+            node_error = f"{where}: need diagram nodes"
+            nodes = record_array(step["nodes"], node_error)
+            require(nodes, node_error)
+            sources: dict[str, str] = {}
+            for raw_node in nodes:
+                node = string(raw_node, where)
+                require(node in self.lines, f"{where}: unknown node {node}")
+                require(node not in sources, f"{where}: duplicate node {node}")
                 src, lo, hi = self.lines[node]
                 suffix = str(lo) if lo == hi else f"{lo}–{hi}"
-                sources.append(link(src, f'{self.data["sources"][src]["path"]}:{suffix}'))
+                sources[node] = link(f"wt-line-{src}-{lo}", f'{self.sources[src]["path"]}:{suffix}')
             terms = "".join(f'<div><dt>{field.title()}</dt><dd>'
                             f'{self.value(step[field], where+"."+field)}</dd></div>'
                             for field in ("input", "before", "after", "output"))
             op = operations[i]
             terms += f"<div><dt>Next operation</dt><dd>{operations[i+1]}</dd></div>"
-            cards.append(f'<div class="step" data-nodes="{" ".join(nodes)}">'
+            cards.append(f'<div class="step" data-nodes="{" ".join(sources)}">'
                          f'<strong>{i+1}/{len(steps)} · {op}</strong><dl>{terms}</dl>'
-                         + " · ".join(sources) + '</div>')
-        return (f'<div class="trace" id="{key}"><div class="kind">{kind}</div>'
+                         + " · ".join(sources.values()) + '</div>')
+        return (f'<div class="trace" data-trace id="{key}"><div class="kind">{kind}</div>'
                 '<div class="controls" hidden><button>Previous</button><button>Next</button>'
                 '<button>Reset</button></div><div aria-live="polite">'
                 + "".join(cards) + '</div></div>')
 
-    def quiz(self, key, quiz):
-        fields(quiz, key, "prompt options")
-        string(quiz["prompt"], key + ".prompt")
-        choices = quiz["options"]
-        require(isinstance(choices, list) and len(choices) >= 2, f"{key}: need multiple options")
-        for i, option in enumerate(choices):
+    def quiz(self, key: str, record: object) -> str:
+        quiz = fields(record, key, "prompt options")
+        prompt = self.facts.resolve(quiz["prompt"], key + ".prompt")
+        options_error = f"{key}: need multiple options"
+        choices = record_array(quiz["options"], options_error)
+        require(len(choices) >= 2, options_error)
+        labels: set[str] = set()
+        options: list[str] = []
+        correct_count = 0
+        for i, choice in enumerate(choices):
             where = f"{key}.options[{i}]"
-            fields(option, where, "label feedback link correct")
-            for name in ("label", "feedback", "link"):
-                string(option[name], where + "." + name)
-            require(type(option["correct"]) is bool, f"{where}.correct: expected boolean")
-            require(self.ids.get(option["link"]) == "section", f"{where}.link: need a section")
-        require(sum(o["correct"] for o in choices) == 1, f"{key}: need one correct option")
-        require(len({o["label"].strip() for o in choices}) == len(choices), f"{key}: duplicate labels")
-        number = len(self.index) + 1
-        self.index.append(f'<li>{link(key, quiz["prompt"])}</li>')
-        options = []
-        for item in quiz["options"]:
-            answer, tone = ("Correct", "ok") if item["correct"] else ("Try again", "error")
+            option = fields(choice, where, "label feedback link correct")
+            label = self.value(option["label"], where + ".label")
+            feedback = self.value(option["feedback"], where + ".feedback")
+            require(label.strip() not in labels, f"{key}: duplicate labels")
+            labels.add(label.strip())
+            section = string(option["link"], where + ".link")
+            correct = option["correct"]
+            if type(correct) is not bool:
+                raise ValueError(f"{where}.correct: expected boolean")
+            require(self.ids.get(section) == "section", f"{where}.link: need a section")
+            correct_count += correct
+            answer, tone = ("Correct", "ok") if correct else ("Try again", "error")
             options.append(
-                f'<div><button>{escape(item["label"])}</button>'
-                f'<p><strong class="{tone}">{answer}.</strong> {escape(item["feedback"])} '
-                f'{link(item["link"], "Explanation")}</p></div>')
-        return (f'<fieldset class="quiz" id="{key}"><legend><span>Practice {number:02d}</span>{escape(quiz["prompt"])}</legend>'
+                f'<div><details><summary>{label}</summary>'
+                f'<p><strong class="{tone}">{answer}.</strong> {feedback} '
+                f'{link(section, "Explanation")}</p></details></div>')
+        require(correct_count == 1, f"{key}: need one correct option")
+        self.index.append(f'<li>{link(key, prompt)}</li>')
+        return (f'<fieldset class="quiz" data-quiz id="{key}"><legend><span>Practice {len(self.index):02d}</span>{escape(prompt)}</legend>'
                 + "".join(options) + '</fieldset>')
 
-    def comparison(self, key, comparison):
-        fields(comparison, key, "rows", "columns")
-        columns = comparison.get("columns", ["Item", "Before", "After"])
-        require(isinstance(columns, list) and len(columns) == 3, f"{key}.columns: need 3 labels")
-        headers = "".join(f'<th scope="col">{escape(string(col, key+".columns"))}</th>'
+    def comparison(self, key: str, record: object) -> str:
+        comparison = fields(record, key, "rows", "columns")
+        columns_error = f"{key}.columns: need 3 labels"
+        columns = record_array(comparison.get("columns", ["Item", "Before", "After"]), columns_error)
+        require(len(columns) == 3, columns_error)
+        headers = "".join(f'<th scope="col">{self.value(col, key+".columns")}</th>'
                           for col in columns)
-        rows = comparison["rows"]
-        require(isinstance(rows, list) and rows, f"{key}: expected comparison rows")
-        body = []
-        for i, row in enumerate(rows):
+        rows_error = f"{key}: expected comparison rows"
+        rows = record_array(comparison["rows"], rows_error)
+        require(rows, rows_error)
+        body: list[str] = []
+        for i, entry in enumerate(rows):
             where = f"{key}.rows[{i}]"
-            fields(row, where, "label before after")
+            row = fields(entry, where, "label before after")
             label, before, after = (self.value(row[name], where + "." + name)
                                     for name in ("label", "before", "after"))
-            change = '<span class="changed" aria-label="Different from previous column"></span>' if before != after else ""
+            change = '<span class="changed"> (different)</span>' if before != after else ""
             body.append(f'<tr><th scope="row">{label}</th><td>{before}</td>'
                         f'<td>{after}{change}</td></tr>')
         return (f'<table id="{key}" class="compare"><thead><tr>{headers}'
                 '</tr></thead><tbody>' + "".join(body) + '</tbody></table>')
 
-    def demo(self, key, demo):
-        fields(demo, key, "title")
-        title = escape(string(demo["title"], key + ".title"))
+    def demo(self, key: str, record: object) -> str:
+        demo = fields(record, key, "title", "values")
+        title = self.value(demo["title"], key + ".title")
+        where = key + ".values"
+        references = record_array(demo.get("values", []), f"{where}: expected list of IDs")
+        names = (string(item, where) for item in references)
+        bindings = {name: self.facts.get(name, where) for name in names}
+        values = escape(json.dumps(bindings, sort_keys=True))
         fragment = read(self.workspace / (key + ".html"))
         script = read(self.workspace / (key + ".js"))
         require(not re.search(r"</script", script, re.I), f"{key}.js: unsafe script end")
-        script = """(() => {
-  const measure = () => parent.postMessage({
-    walkthroughHeight: Math.ceil(document.body.getBoundingClientRect().height)
-  }, "*");
-  new ResizeObserver(measure).observe(document.body);
-  addEventListener("message", event => {
-    if (event.source === parent && event.data === "measure") measure();
-  });
-})();
-""" + script
-        self.demo_hashes.append(script_hash(script))
+        resize = read(ASSETS / "frame.js")
+        self.demo_hashes.extend([script_hash(resize), script_hash(script)])
         document = (f'<!doctype html><meta charset="utf-8"><style>{read(ASSETS / "theme.css")}'
                     'body{margin:0;display:flow-root;color:var(--ink);font:16px system-ui}</style>'
-                    f'<body>{fragment}<script>{script}</script>')
+                    '<style>body:has(#wt-static) :is(button,input,select)'
+                    '{interactivity:inert;pointer-events:none;opacity:.7}</style>'
+                    f'<body data-values="{values}"><small id="wt-static" '
+                    f'style="color:var(--muted);display:block">Static example</small>{fragment}'
+                    f'<script>{script}</script><script>{resize}</script>')
         return (f'<iframe id="{key}" title="{title}" sandbox="allow-scripts" '
                 f'srcdoc="{escape(document)}"></iframe>')
 
-    def slot(self, key):
+    def slot(self, key: str) -> str:
+        if key in self.facts.text:
+            return escape(self.facts.get(key, "slot"))
         require(key in self.kinds, f"slot: unknown record {key}")
         kind = self.kinds[key]
-        require(kind == "values" or key not in self.used, f"slot: duplicate {key}")
+        require(key not in self.used, f"slot: duplicate {key}")
         self.used.add(key)
-        if kind == "values":
-            return escape(string(self.data[kind][key], key))
-        record = self.data[kind][key]
-        render = {"sources": self.source, "traces": self.trace, "quizzes": self.quiz,
+        if kind == "sources":
+            return self.source(key)
+        render = {"traces": self.trace, "quizzes": self.quiz,
                   "comparisons": self.comparison, "demos": self.demo}
-        return render[kind](key, record)
+        return render[kind](key, self.groups[kind][key])
 
-    def render(self, node):
+    def render(self, node: ET.Element[str]) -> str:
         if node.tag == "slot":
-            return self.slot(node.get("ref"))
+            return self.slot(node.attrib["ref"])
         attrs = "".join(f' {name}="{escape(value)}"' for name, value in node.items())
+        if node.tag == "button":
+            attrs += " disabled"
+        if node.tag in ("br", "hr"):
+            return f'<{node.tag}{attrs}>'
         children = "".join(self.render(child) + escape(child.tail or "") for child in node)
         return f'<{node.tag}{attrs}>{escape(node.text or "")}{children}</{node.tag}>'
 
-    def assemble(self):
+    def assemble(self) -> str:
         lesson = self.render(self.root)
         for key in self.kinds:
-            require(key in self.used, f"{key}: missing slot")
-        contents = [link(s.get("id"), s.findtext("h2")) for s in self.root.findall("section")]
+            require(key in self.used or key in self.facts.used, f"{key}: missing slot")
+        contents = [link(s.attrib["id"], s.findtext("h2", "")) for s in self.root.findall("section")]
         contents.append(link("wt-review", "Review"))
-        fields = dict(title=escape(self.data["title"]), lesson=lesson,
+        fields = dict(title=escape(self.title), lesson=lesson,
                       contents=" ".join(contents), index="".join(self.index))
         fields.update(assets())
         if self.demo_hashes:
-            fields["policy"] += " " + " ".join(self.demo_hashes) + "; frame-src 'self'"
+            fields["policy"] += " " + " ".join(dict.fromkeys(self.demo_hashes)) + "; frame-src 'self'"
         template = read(ASSETS / "template.html")
         tokens = re.findall(r"@@(\w+)@@", template)
         for token in tokens:
@@ -371,7 +487,19 @@ class Lesson:
         return re.sub(r"@@(\w+)@@", lambda m: fields[m[1]], template)
 
 
-def destination(output):
+def inside_repository(output: Path) -> None:
+    # The caller chooses the root by running publish there. Stop at its identity:
+    # aliases above it (e.g. macOS /var) are not redirects inside the repository.
+    root = Path.cwd().resolve()
+    for parent in (root / output).parents:
+        require(not parent.is_symlink() and parent.name != "..",
+                f"{parent}: use a direct path without symlinks or ..")
+        if parent.samefile(root):
+            return
+    raise ValueError(f"{output}: publish inside the working directory or use --external")
+
+
+def destination(output: Path) -> None:
     require(output.suffix.lower() == ".html" and not output.is_symlink()
             and (not output.exists() or output.is_file()),
             f"{output}: expected regular .html output")
@@ -379,8 +507,22 @@ def destination(output):
             f"{output}: use an existing real parent directory")
 
 
-def save(output, data, replace=True, auto=False):
+DRAFT_MARK = b"<!-- walkthrough:"
+
+
+def draft_bytes(data: bytes) -> bytes:
+    # Recognize an unedited build, not authorship or approval.
+    return data + DRAFT_MARK + hashlib.sha256(data).hexdigest().encode() + b" -->\n"
+
+
+def save(output: Path, data: bytes, replace: bool = False, auto: bool = False,
+         draft: bool = False) -> Path:
     destination(output)
+    if draft:
+        if not replace and output.name.lower() == "draft.html" and output.exists():
+            previous = output.read_bytes()
+            replace = previous == draft_bytes(previous.rpartition(DRAFT_MARK)[0])
+        data = draft_bytes(data)
     tmp = tempfile.NamedTemporaryFile(dir=output.parent, delete=False)
     try:
         with tmp:
@@ -405,14 +547,17 @@ def save(output, data, replace=True, auto=False):
 GUIDE = """
 Use Python 3.9+ in a private OS temporary directory. No target code needed.
   check WORK
-  build WORK --output WORK/draft.html      (replaces draft atomically)
-  publish WORK/draft.html --output PATH    (after both passes, parent exists)
+  build WORK --output WORK/draft.html      (only unedited draft.html rebuilds in place)
+  publish WORK/draft.html --output docs/walkthrough/NAME.html
+Run publish from the repository root after both passes. Parent must exist.
+Use --external only for a user-chosen destination outside this tree.
 Add --auto for automatic names only, --replace for confirmed replacement only.
 Publish copies bytes; you, not this tool, establish approval and provenance.
 
 WORK/lesson.html • trusted, well-formed XML fragment using HTML and inline SVG.
 Quote attributes; escape & and <; close tags. Top-level sections need id and
-plain h2. No fixed order. Use #id links and pinned https links. Use lowercase
+plain h2. No fixed order. Use #id links and pinned https links.
+Roles: img, group, note, region, presentation, list, listitem. Use lowercase
 IDs matching [a-z][a-z0-9-]*, unique across records and elements; wt- reserved.
 A slot inserts a block once (values are reusable inline text). Example:
 
@@ -449,8 +594,11 @@ omissions in prose. Lexical coloring is approximate, not a language parser.
 Diagram buttons take data-lines="source:first-last" or "source:line".
 A trace has ≥1 step. nodes lists button IDs and supplies step source links.
 kind: recorded run | reconstruction | bounded simulation. Describe limits.
-Each operation, input, before, after and output accepts text or {"value":"id"}.
-Use the same two forms for label/before/after in comparison rows:
+Optional terms: "terms":{"head":{"label":"Head","definition":"Oldest item"}}.
+Insert <slot ref="head"/> or <slot ref="head.definition"/> in prose or SVG.
+Trace fields, question prompts, labels, feedback and comparison cells take
+text, {"value":"id"} or a list combining them, e.g. ["Count: ",{"value":"count"}].
+Reference values or terms by ID. Example comparison:
   "comparisons":{"effect":{"rows":[{"label":"Count","before":"1","after":{"value":"count"}}]}}
 Optional columns: ["Request","v1","v2"] beside rows.
 
@@ -466,7 +614,10 @@ Author-native details/summary, figures and SVG can stand alone. Use .wide,
 .error and .data. Give shapes text equivalents. See allowed TAGS and ATTRS
 in this script. Never interpolate repository values into markup or scripts.
 
-For a bespoke experiment supply a slot and e.g. "demos":{"box":{"title":"Try a count"}}.
+For a bespoke experiment add a slot and e.g.
+"demos":{"box":{"title":"Try a count","values":["count"]}}.
+Read only the listed facts via JSON.parse(document.body.dataset.values).
+Use textContent for display.
 Provide matching WORK/box.html (body fragment) and WORK/box.js (classic script)
 written by the lesson author only. These run in an isolated iframe sandbox,
 not in the article. Use no network, parent access or inline event attributes.
@@ -479,7 +630,18 @@ and describe it outside. Validation is not HTML sanitization.
 """
 
 
-def main():
+class Arguments(argparse.Namespace):
+    # argparse populates the fields for the selected subcommand.
+    command: str
+    workspace: Path
+    draft: Path
+    output: Path
+    external: bool
+    auto: bool
+    replace: bool
+
+
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, epilog=GUIDE + "\nTags: " + " ".join(sorted(TAGS)) +
                                      "\nAttributes (plus href, role, data-lines, ref): " +
                                      " ".join(sorted(ATTRS)),
@@ -490,17 +652,28 @@ def main():
         cmd.add_argument("workspace", type=Path)
         if name == "build":
             cmd.add_argument("--output", type=Path, required=True)
+            cmd.add_argument("--replace", action="store_true",
+                             help="confirm replacing other HTML, never lesson inputs")
     publish = commands.add_parser("publish", help="copy reviewed HTML unchanged")
     publish.add_argument("draft", type=Path)
     publish.add_argument("--output", required=True, type=Path)
+    publish.add_argument("--external", action="store_true",
+                         help="allow a user-chosen path outside the working directory")
     mode = publish.add_mutually_exclusive_group()
     mode.add_argument("--auto", action="store_true", help="suffix automatic name collisions")
     mode.add_argument("--replace", action="store_true", help="replace a confirmed destination")
-    args = parser.parse_args()
+    args = parser.parse_args(namespace=Arguments())
     try:
         if args.command == "publish":
             require(args.draft.is_file() and not args.draft.is_symlink()
-                    and args.draft.suffix == ".html", "expected regular .html draft")
+                    and args.draft.suffix.lower() == ".html", "expected regular .html draft")
+            if not args.external:
+                inside_repository(args.output)
+            if args.replace and args.output.exists():
+                # Protect draft and inputs without reopening the lesson at publication.
+                require(not args.output.parent.samefile(args.draft.parent)
+                        and args.output.stat().st_nlink == 1,
+                        "publish cannot replace files beside the draft or hard links")
             result = save(args.output, args.draft.read_bytes(), args.replace, args.auto)
             print(result.resolve())
             return
@@ -509,11 +682,15 @@ def main():
         if args.command == "check":
             print("Checked", args.workspace.resolve())
         if args.command == "build":
-            inputs = {"lesson.html"} | {key + ".html" for key in lesson.data.get("demos", {})}
-            require(args.output.parent.resolve() == args.workspace.resolve()
-                    and args.output.name.lower() not in inputs,
-                    "build a draft beside lesson.html, not over it")
-            print(save(args.output, data).resolve())
+            inputs = {"lesson.html", "records.json"}
+            for key in lesson.groups["demos"]:
+                inputs.update((key + ".html", key + ".js"))
+            require(args.output.parent.samefile(args.workspace)
+                    and args.output.name.lower() not in inputs
+                    and not (args.output.exists() and any(
+                        args.output.samefile(args.workspace / name) for name in inputs)),
+                    "build beside lesson.html, never over a lesson input")
+            print(save(args.output, data, replace=args.replace, draft=True).resolve())
     except RecursionError:
         parser.error("lesson.html or records.json: excessive nesting")
     except (ValueError, OSError, ET.ParseError) as exc:

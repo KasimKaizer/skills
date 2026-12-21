@@ -24,7 +24,7 @@ Check that:
 
 Examine the document at representative desktop and narrow viewport sizes. Check typography, spacing, hierarchy, alignment, contrast, overflow, and layout stability.
 
-Exercise every distinct interaction and verify that the resulting visual state agrees with its explanation. Check important combinations of selection, execution, navigation, and resizing.
+Check every interaction against the source, labels and explanation, including alternate inputs. Resize during inspection and return by keyboard. Check the reading path without JavaScript.
 
 Use automated measurements to identify potential defects. Inspect the rendered result to determine whether those defects affect understanding.
 

@@ -1,5 +1,5 @@
 :root {
-  --measure: 40rem;
+  --measure: 32rem;
   font: 18px/1.65 Inter, system-ui, sans-serif;
   background: var(--page);
   color: var(--ink);
@@ -26,7 +26,7 @@ h1, h2, h3, strong, b { font-weight: 600 }
 h1 { font-size: clamp(36px, 4vw, 44px); line-height: 1.15; letter-spacing: -.043em }
 h2 { font-size: clamp(28px, 3vw, 32px); line-height: 1.25; letter-spacing: -.03em }
 h3 { font-size: 23px; line-height: 1.3; letter-spacing: -.02em }
-p { margin: 18px auto; color: var(--body) }
+p { margin: 20px auto; color: var(--body) }
 strong, b { color: var(--ink) }
 code, pre, samp, kbd, .bytes {
   font: 15px/1.55 var(--mono);
@@ -63,7 +63,8 @@ article > .opening { margin-top: -8px }
   margin-block: 0 20px;
 }
 .opening > p:first-of-type { font-size: 20px; line-height: 1.5; letter-spacing: -.014em; text-wrap: pretty }
-.opening > figure:first-of-type { max-width: 960px }
+.opening > figure:first-of-type:not(.wide) { max-width: 960px }
+figure svg { font-size: 15px }
 main:has(.opening) > h1 { margin-bottom: 16px; text-wrap: balance }
 
 /* Orientation stays outside the article and never competes with execution. */
@@ -103,7 +104,7 @@ header nav strong { display: none }
 }
 h2:hover .permalink, .permalink:focus-visible { opacity: 1 }
 @media (min-width: 1240px) {
-  :root { --gutter: max(32px, (100vw - 1200px) / 2) }
+  :root { --gutter: max(32px, (100% - 1448px) / 2) }
   main, footer { width: calc(100% - 2 * var(--gutter) - 248px); margin-left: var(--gutter) }
   header { padding-inline: var(--gutter) }
   header .rail summary { display: none }
@@ -125,15 +126,16 @@ h2:hover .permalink, .permalink:focus-visible { opacity: 1 }
 /* Linked stage rail, listing and state. */
 section > .workspace {
   display: grid; grid-template-columns: minmax(0,1.23fr) minmax(0,1fr);
-  gap: 0; max-width: 1080px; align-items: stretch;
+  gap: 0; max-width: 1200px; align-items: stretch;
 }
 .workspace > * { min-width: 0 }
 .workspace > :is(.flow, figcaption, .wide) { grid-column: 1/-1 }
 .flow, .controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap }
 .flow { font: 15px/1.4 Inter,system-ui,sans-serif; color: var(--muted) }
+button[data-lines] { position: relative; padding-inline: 24px }
 .flow button {
   flex: 1 1 140px; align-self: stretch; color: var(--ink); border-color: var(--stroke);
-  background: var(--plate); position: relative; padding-inline: 22px;
+  background: var(--plate);
 }
 .flow button:hover { background: var(--hover) }
 .edge::after { content: " →"; color: var(--ink) }
@@ -157,6 +159,18 @@ section > .workspace {
 .source > div a:not([href]) { visibility: hidden }
 .source pre { margin: 14px -16px 0; padding: 6px 8px; max-width: none }
 .source code { line-height: 1.75 }
+.source:has(pre[data-overflow])::after {
+  content: "↔  Scroll code sideways";
+  display: block; margin-top: 8px; color: var(--muted); font-size: 14px;
+}
+.source .line:target { outline: 1px solid var(--active); outline-offset: -1px }
+@media (scripting: none) {
+  .workspace .source pre { scrollbar-color: var(--stroke) var(--raised) }
+  header { position: relative }
+  .workspace .source::after {
+    content: "Scroll sideways for long lines"; color: var(--muted); font-size: 14px;
+  }
+}
 .workspace .source code { display: block; width: max-content; min-width: 100% }
 .line { display: inline-block; min-width: 100%; padding-right: 8px; line-height: 1.75 }
 .line[role] { cursor: pointer }
@@ -196,7 +210,7 @@ button.inspecting::after { content: "◇"; color: var(--decision); position: abs
 .compare tbody :is(th,td) { border-top: 1px solid var(--edge) }
 .compare td { color: var(--data); font-family: var(--mono) }
 .compare td:has(.changed) { color: var(--decision) }
-.changed::after { content: " (different)"; font: 14px/1.55 Inter, system-ui, sans-serif }
+.changed { font: 14px/1.55 Inter, system-ui, sans-serif }
 
 /* Optional checks stay on the reading column. */
 .quiz {
@@ -209,6 +223,12 @@ details + .quiz { border-top: 0; padding-top: 0 }
 .quiz legend span { display: block; margin-bottom: 8px }
 .quiz div { clear: both }
 .quiz div + div { margin-top: 8px }
+.quiz details { padding: 0; border: 1px solid var(--boundary); border-radius: 8px; background: var(--inset) }
+.quiz summary { padding: 14px 16px }
+.quiz details p { margin: 0 16px 16px }
+button[data-lines]:disabled { cursor: default; border-color: transparent; background: transparent }
+.step + .step { border-top: 1px solid var(--edge); padding-top: 16px }
+.step[hidden] + .step { border: none; padding-top: 0 }
 .quiz div button {
   width: 100%; text-align: left; display: flex; align-items: center; gap: 12px;
   background: var(--inset); border-color: var(--boundary); padding: 14px 16px;
@@ -241,7 +261,7 @@ button.inspecting:focus-visible { border-color: var(--decision); border-style: d
     padding-left: 5ch; text-indent: 0; vertical-align: top }
   .source .line::before { margin-left: -4.5ch; margin-right: 1.5ch }
   .workspace .source pre { scrollbar-color: var(--stroke) var(--raised); padding-bottom: 14px }
-  .workspace .source .line:not(.executing,.inspecting) { background: var(--inset) }
+  .workspace .source .line:not(.executing,.inspecting,:hover) { background: var(--inset) }
   .workspace .source .line { white-space: pre; width: max-content; overflow-wrap: normal }
   .workspace .source .line::before { position: sticky; left: -8px; background: inherit; padding-inline: 4px 12px; margin-right: 4px }
 }
@@ -251,7 +271,7 @@ button.inspecting:focus-visible { border-color: var(--decision); border-style: d
   header .home { font-size: 0; gap: 0 }
   .home svg { width: 22px }
   header .location { padding-left: 8px; font-size: 13px }
-  header summary { padding-inline: 4px; font-size: 0; gap: 0; min-height: 44px }
+  header summary { justify-content: center; font-size: 0; gap: 0; min-width: 44px; min-height: 44px }
   header > a:not(.home) { min-width: 28px }
   header button { padding-inline: 8px }
   article > section + section, #wt-review { margin-top: 64px }

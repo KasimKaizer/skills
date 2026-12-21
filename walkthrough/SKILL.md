@@ -20,13 +20,13 @@ Resolve the supplied target. If omitted, use an unambiguous subject from the con
 
 ## 2. Trace the implementation
 
-Explain the subject in its surrounding context. Follow the relevant execution paths, data transformations, relationships, contracts, and decisions. For changes, establish the previous state and explain the consequences of the difference.
+Explain the subject in its surrounding context. Trace relevant paths, transformations, contracts, and decisions. Record shared terms and facts as they emerge. For changes, establish the previous state and explain the consequences of the difference.
 
 Account for the main case, meaningful alternatives and failures, and what the reader can verify. Explain discrepancies and their consequences. Leave investigation and resolution to a separate review.
 
 ## 3. Compose the walkthrough
 
-Read references/writing.md and references/diagrams.md. Build each section around a question someone working on this project would need to answer.
+Read references/writing.md and references/diagrams.md. Build each section around a practical question.
 
 Open with a concrete example and its observable effect. Carry it through the important transformations. Explain unfamiliar concepts through their use in the implementation. Vary inputs, conditions, or design assumptions to help the reader reason about the consequences independently.
 
