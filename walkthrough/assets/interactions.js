@@ -96,9 +96,7 @@
     if (reference) {
       reference.hidden = true;
       reference.removeAttribute("data-reference");
-      const trace = reference.closest("[data-trace]");
-      const live = trace?.querySelector(".step[data-nodes]:not([hidden])");
-      if (trace instanceof HTMLElement && live instanceof HTMLElement) present(trace, ids(live));
+      select(selection);
     }
     reference = target?.matches(".step[data-nodes][hidden]") ? target : null;
     if (reference) {
@@ -188,7 +186,8 @@
     line.title = "Inspect: " + targets.map(id => byId(id)?.textContent ?? id).join(", ");
     line.onclick = () => {
       const index = selection === null ? -1 : targets.indexOf(selection);
-      inspect(targets[index + 1] ?? selection);
+      // Cycle through stages without toggling off the pane that holds focus.
+      select(targets[index + 1] ?? targets[0]);
     };
     line.onkeydown = e => {
       if (e.key === " " || e.key === "Enter") {

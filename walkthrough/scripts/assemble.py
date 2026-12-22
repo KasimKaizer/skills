@@ -535,6 +535,14 @@ class Lesson:
             raise ValueError(f"lesson.html <a> href: unknown target {min(self.unresolved_step_links)}")
         for key in self.kinds:
             require(key in self.used or key in self.facts.used, f"{key}: missing slot")
+        traces = self.groups["traces"]
+        if len(traces) > 1:
+            # Independent cursors must not fight over the same source pane.
+            workspaces = [parent for parent in self.root.iter()
+                          if "workspace" in parent.get("class", "").split()
+                          and any(slot.get("ref", "") in traces for slot in parent.findall("slot"))]
+            require(len(workspaces) == len(traces),
+                    "lesson.html: put each trace directly in a separate .workspace")
         contents = [link(s.attrib["id"], s.findtext("h2", "")) for s in self.root.findall("section")]
         contents.append(link("wt-review", "Review"))
         fields = dict(title=escape(self.title), lesson=lesson,
@@ -688,8 +696,8 @@ designed around the key relationship. At phone size, can you see
 the outcome without hunting or panning? At desktop size, does the information
 fill the space? Check the actual image, not just the bounding box. Reserve
 .workspace for linked inspection. Place one trace directly inside it beside
-its initial source. Other sources can live elsewhere; the pane follows
-each step. Use .flow with .edge
+its initial source. Multiple traces require separate workspaces.
+Other sources can live elsewhere; the pane follows each step. Use .flow with .edge
 spans between buttons for responsive directional connectors.
 Author-native details/summary, figures and SVG can stand alone. SVG font-size
 accepts nonnegative numbers, optionally with px, em, rem or %. Use .wide,
