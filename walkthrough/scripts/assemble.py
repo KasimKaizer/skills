@@ -412,7 +412,7 @@ class Lesson:
                 source_label = "Reached lines"
                 ids = dict.fromkeys(line_id(src, n) for src, lo, hi in spans for n in range(lo, hi + 1))
                 execute_attr = f' data-execute="{" ".join(ids)}"'
-            terms = "".join(f'<div><dt>{field.title()}</dt><dd>'
+            terms = "".join(f'<div data-field="{field}"><dt>{field.title()}</dt><dd>'
                             f'{self.value(step[field], where+"."+field)}</dd></div>'
                             for field in ("output", "input", "before", "after"))
             op = operations[i]
@@ -531,7 +531,8 @@ class Lesson:
             content = self.render(child)
             if (child.tag == "table" or child.get("ref", "") in self.groups["comparisons"]) and (
                     "scroll" not in node.get("class", "").split()):
-                content = f'<div class="scroll" tabindex="0">{content}</div>'
+                wide = " wide" if "wide" in child.get("class", "").split() else ""
+                content = f'<div class="scroll{wide}" tabindex="0">{content}</div>'
             children.append(content + escape(child.tail or ""))
         return f'<{node.tag}{attrs}>{escape(node.text or "")}{"".join(children)}</{node.tag}>'
 

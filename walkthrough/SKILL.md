@@ -20,7 +20,7 @@ Use the supplied target or an unambiguous subject from the conversation. Ask if 
 
 ## 2. Trace the implementation
 
-Follow a concrete input through the surrounding code. Record decisions, state changes and the observable result. Track shared terms and facts as you go. Distinguish successive versions of the same state. Identify the relationships readers need to see.
+Follow a concrete input through the surrounding code. Record decisions, state changes and the observable result. Identify the relationships readers need to see.
 
 Trace meaningful alternatives and failures. For changes, establish what happened before and why the difference matters. Explain discrepancies without turning the walkthrough into a code review.
 
@@ -30,7 +30,7 @@ Read references/writing.md and references/diagrams.md. Build each section around
 
 Open with the example and its effect. Explain why each step works and what would change under different conditions.
 
-Let the subject's scope and complexity determine the walkthrough's length and depth. Cover what independent ownership requires, however extensive. Map broad subjects before exploring their mechanisms and interactions. Show how to distinguish possible causes of a failure, where to make a change, what to preserve and how to verify it.
+Let the subject's scope and complexity determine the walkthrough's length and depth. Cover what independent ownership requires, however extensive. Map broad subjects before exploring their mechanisms and interactions. Trace a symptom to the responsible code. Show how to distinguish possible causes, where to make a change, what to preserve and how to verify it.
 
 Use references/design.md for presentation and interaction. Build a private draft following references/assembly.md. Link key explanations to figures and evidence.
 
@@ -43,7 +43,7 @@ Send the same stable draft to two fresh-context subagents in parallel. Give each
 - Editor: references/editorial-pass.md and references/writing.md.
 - Visual reviewer: references/visual-qa.md and references/design.md.
 
-Resolve findings against the evidence. Correct material defects and have reviewers recheck affected content and layout. Allow one further focused correction and recheck only for a clear remaining blocker. Replace unavailable reviewers. If required checks or material issues remain open, keep the draft in the OS temporary directory. Report its path and outstanding issues.
+Resolve findings against the evidence. Correct material defects and have reviewers recheck affected content, interactions and layout. Allow one further focused correction and recheck only for a clear remaining blocker. Replace unavailable reviewers. If required checks or material issues remain open, keep the draft in the OS temporary directory. Report its path and outstanding issues.
 
 ## 5. Publish
 

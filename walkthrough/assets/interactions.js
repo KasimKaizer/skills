@@ -209,12 +209,10 @@
       : "Select a stage to inspect its source.";
     controls.hidden = false;
     let current = 0;
-    /** @param {number} i */
-    const show = i => {
+    /** @param {number} i @param {HTMLButtonElement} [anchor] */
+    const show = (i, anchor) => {
       if (i < 0 || i >= steps.length) return;
       // Changing the number of excerpts can reflow the grid without a resize.
-      const focus = document.activeElement;
-      const anchor = (focus === next || focus === prev || focus === reset) ? focus : null;
       const before = anchor?.getBoundingClientRect();
       if (reference && trace.contains(reference)) showReference(null);
       current = i;
@@ -225,16 +223,16 @@
       highlight();
       if (anchor && before && before.top >= header.offsetHeight && before.bottom <= innerHeight) {
         const top = anchor.getBoundingClientRect().top;
-        const result = steps[i].querySelector("dd")?.getBoundingClientRect();
+        const result = steps[i].querySelector('[data-field="output"] dd')?.getBoundingClientRect();
         // Keep the button in place unless the reader would miss the new result.
         const room = result ? innerHeight - 12 - (result.bottom - top) : before.top;
         const target = Math.max(header.offsetHeight + 8, Math.min(before.top, room));
         scrollBy(0, top - target);
       }
     };
-    prev.onclick = () => show(current - 1);
-    next.onclick = () => show(current + 1);
-    reset.onclick = () => show(0);
+    prev.onclick = () => show(current - 1, prev);
+    next.onclick = () => show(current + 1, next);
+    reset.onclick = () => show(0, reset);
     show(0);
   }
   highlight();

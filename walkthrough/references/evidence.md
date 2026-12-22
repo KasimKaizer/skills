@@ -18,7 +18,7 @@ Record revision identifiers or the absence of a revision. Retain a temporary rec
 
 ## Establish what is known
 
-Use source and tests for implementation facts, available records for intent, and observed output for execution claims. Distinguish tests inspected from tests run, measured costs from estimates, and documented reasons from inference. Use conversation history only as supplementary context. State what unavailable evidence prevents you from concluding.
+Record shared terms and facts as you investigate. Distinguish successive versions of the same state. Use source and tests for implementation facts, available records for intent, and observed output for execution claims. Distinguish tests inspected from tests run, measured costs from estimates, and documented reasons from inference. Use conversation history only as supplementary context. State what unavailable evidence prevents you from concluding.
 
 For each consequential design choice, explain the simpler alternative, the requirement at stake, the guarantees gained and the responsibilities introduced. Say when the evidence does not justify the complexity. Address relevant safety, maintenance, and efficiency concerns without grading the code.
 
