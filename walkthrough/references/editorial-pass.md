@@ -11,6 +11,8 @@ Identify passages where the reader must:
 - Infer missing prerequisites.
 - Decode unexplained terminology.
 - Resolve ambiguous references.
+- Remember several facts that belong together but appear far apart.
+- Learn several unfamiliar concepts at once.
 - Search unnecessarily for related information.
 - Reconcile inconsistent names.
 - Reread a sentence to understand its meaning.
@@ -22,6 +24,6 @@ Assess whether each explanation gives the reader enough to understand the mechan
 
 Preserve technical meaning, necessary uncertainty, exact source excerpts, and literal output.
 
-For every passage requiring revision, identify its location, explain the reader's difficulty, and propose a specific replacement.
+For each revision, identify the passage and explain the reader's difficulty. Suggest specific wording, a better sequence or a worked example. Distinguish missing reasoning and misleading language from optional polish.
 
 Return corrections to the author. Leave implementation review, visual validation, and publication to their respective owners.

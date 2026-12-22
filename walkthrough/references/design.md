@@ -4,7 +4,7 @@ Use the supplied dark theme. Lead with the subject, example and first figure. Ke
 
 Support continuous reading and direct navigation. Connect overview nodes to deeper explanations, keep the current location apparent, and provide a route back. Preserve progress across resizing and inspection.
 
-For a suitable execution path, provide at least one reader-controlled trace with Previous, Next and Reset. At each step show the operation, input, relevant state, output and corresponding source. Mark only statements reached in this scenario; use inspection ranges for context. Distinguish the operation that produced the state from the next operation. Label recorded runs, reconstructions and bounded simulations accurately.
+For a suitable execution path, provide at least one reader-controlled trace with Previous, Next and Reset. Keep the operation and result near the controls. Show the input, relevant state and corresponding source. Mark only statements reached in this scenario. Distinguish the operation that produced the state from the next operation. Label recorded runs, reconstructions and bounded simulations accurately.
 
 Synchronize important diagram elements with source ranges in both directions where useful. Inspection changes selection, not execution. Restore prior inspection and reading position on return. Clear a selection that no longer exists. Keep execution, inspection and keyboard focus visually distinct.
 
@@ -12,4 +12,4 @@ Include optional reasoning questions proportionate to the subject, typically fiv
 
 Place questions near the relevant material. Allow retries and collective review without duplicating state. Keep progress independent of answers.
 
-Use labels and shapes alongside color. Provide keyboard controls, visible focus, text equivalents, reader-controlled motion and reduced-motion support. At narrow widths, reflow prose and controls. Keep necessary diagram scrolling local. Start with a fully styled reading path: native navigation, figures, source, trace steps and expandable answers. Let the framework explain its controls in each mode.
+Use labels and shapes alongside color. Provide keyboard controls, visible focus, text equivalents, reader-controlled motion and reduced-motion support. At narrow widths, reflow prose and controls. Keep identifiers and numbers intact where practical. Let wide tables scroll locally. Start with a fully styled reading path: native navigation, figures, source, trace steps and expandable answers. Let the framework explain its controls in each mode.

@@ -1,11 +1,19 @@
 # Writing
 
-Write so a tired junior engineer can follow the explanation on the first read. Name the operation, show its effect, and explain why that effect matters here.
+Write for a junior engineer reading this implementation for the first time. Assume they know how to program. Explain what they need to know about this code.
 
-Introduce each unfamiliar term where the reader first needs it. Use the implementation's names consistently in prose, figures, excerpts and feedback. If an analogy helps, explain where it stops matching the implementation.
+## Explain the reasoning
 
-Give headings a concrete point. Put conditions before the actions they govern. Keep a cause and its consequence together when that reads more naturally than two short sentences. Split a sentence when the reader must untangle it.
+Give each heading a point. Introduce an excerpt with the question it answers. Name who does what, what changes and why that matters. Explain why the next step depends on the last one.
 
-Introduce each excerpt with the question it answers. Explain what enters the code, which statements determine the result, and where that result goes. Preserve literal formatting. Distinguish simplified examples from source.
+For example, “Apply edits in reverse order” describes the procedure. Give the reason: “Each position refers to the original text. If you shorten the first word, the later words move. Start at the right so the positions you still need stay valid.”
 
-Make important definitions, decisions, constraints, and source locations easy to find again. Selective emphasis or a direct link often suffices.
+Use the implementation’s names in prose, figures and feedback. Explain an unfamiliar term when the reader first needs it. Keep exact symbols, literal output and source formatting. Label simplified examples.
+
+## Make the first reading count
+
+Use everyday words and the present tense. Address the reader as “you”. Put a condition before the action it governs. Keep “only” and “not” next to the words they modify. If a pronoun could name two things, name the one you mean.
+
+Introduce one difficult idea at a time. Replace strings of nouns with a sentence that names the actor and the action. Vary sentence length. Keep a cause and its consequence together when that reads naturally.
+
+Cut empty introductions, vague claims and repeated conclusions. Keep details that explain a decision or help the reader check it. Link to the relevant definition, figure or source by name.

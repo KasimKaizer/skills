@@ -4,7 +4,7 @@ Teach through diagrams. A reader should be able to follow the central mechanics 
 
 ## Decide what to show
 
-Start with the question the reader needs answered. Identify the relationship, transformation, decision, or change that answers it. Choose a representation that makes that information visible.
+Start with the question the reader needs answered. Identify the relationship, transformation, decision, or change that answers it. Show how the central mechanisms work. Use tables to compare values and diagrams to show relationships that readers would otherwise have to reconstruct.
 
 Use multiple views of the same implementation when each answers a different question. Keep each view focused enough that the reader can identify its subject and follow its relationships without searching through unrelated detail.
 
@@ -50,7 +50,7 @@ When comparing states, align corresponding elements and emphasize meaningful dif
 
 When a figure becomes difficult to read, divide it into complementary views or disclose additional detail through navigation. Preserve the relationships that connect the views.
 
-Maintain readable text at the default display size. Provide expanded views or geometric zoom when the representation genuinely requires more room.
+At the rendered size, aim for 14–16 CSS px for primary labels and 12–14 for supporting labels. Essential text must be at least 12 CSS px. Reflow for narrow screens first. If separate views would lose the relationship, preserve a readable size and make local scrolling or enlargement apparent.
 
 ## Interpret the figure
 

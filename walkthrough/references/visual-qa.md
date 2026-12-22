@@ -9,7 +9,7 @@ Establish the question each figure answers. Determine whether the rendered figur
 Check that:
 
 - Every meaningful element is identifiable.
-- Labels remain readable and unobstructed.
+- Labels remain unobstructed. Measure essential text at the displayed scale, including SVG transforms. Anything below 12 CSS px needs correction.
 - Connections have recognizable origins, destinations, and directions.
 - Intersections cannot reasonably be mistaken for connections.
 - Connectors do not pass behind unrelated elements.
@@ -24,9 +24,9 @@ Check that:
 
 Examine the document at representative desktop and narrow viewport sizes. Check typography, spacing, hierarchy, alignment, contrast, overflow, and layout stability.
 
-Check each step against its visible source, including skipped branches. Exercise alternate inputs and direct step links. Resize during inspection and return by keyboard. Check the reading path without JavaScript.
+Check each step against its visible source, including skipped branches. Advance near the bottom of a phone screen. Can you see the operation and result together? Check that readers can discover and reach offscreen content. Exercise available alternate inputs. Direct step links reveal the named step without advancing execution. Resize during inspection and return by keyboard. Check the reading path without JavaScript.
 
-Inspect flagged overlaps at the reported size. Text boxes can intersect without touching glyphs. Record the rendered evidence; unresolved warnings, clipping and illegible labels block clearance.
+Inspect flagged overlaps at the reported size. Text boxes can intersect without touching glyphs. Record what you see. Clear a warning when the evidence shows readable, correctly placed text. Unresolved warnings, clipped information and illegible labels block clearance.
 
 ## Report findings
 

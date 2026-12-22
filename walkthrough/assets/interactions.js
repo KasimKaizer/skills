@@ -61,13 +61,13 @@
     }
   }
 
-  const excerpts = all(".source pre", HTMLPreElement);
-  if (excerpts.length) {
+  const scrollers = all(".source pre, .scroll", HTMLElement);
+  if (scrollers.length) {
     const checkOverflow = () => {
-      for (const pre of excerpts) pre.toggleAttribute("data-overflow", pre.scrollWidth > pre.clientWidth + 1);
+      for (const el of scrollers) el.toggleAttribute("data-overflow", el.scrollWidth > el.clientWidth + 1);
     };
     const observer = new ResizeObserver(checkOverflow);
-    for (const pre of excerpts) observer.observe(pre);
+    for (const el of scrollers) observer.observe(el);
     addEventListener("resize", checkOverflow);
     document.fonts.addEventListener("loadingdone", checkOverflow);
     checkOverflow();
@@ -223,8 +223,14 @@
       prev.setAttribute("aria-disabled", String(i === 0));
       next.setAttribute("aria-disabled", String(i === steps.length - 1));
       highlight();
-      if (anchor && before && before.top >= header.offsetHeight && before.bottom <= innerHeight)
-        scrollBy(0, anchor.getBoundingClientRect().top - before.top);
+      if (anchor && before && before.top >= header.offsetHeight && before.bottom <= innerHeight) {
+        const top = anchor.getBoundingClientRect().top;
+        const result = steps[i].querySelector("dd")?.getBoundingClientRect();
+        // Keep the button in place unless the reader would miss the new result.
+        const room = result ? innerHeight - 12 - (result.bottom - top) : before.top;
+        const target = Math.max(header.offsetHeight + 8, Math.min(before.top, room));
+        scrollBy(0, top - target);
+      }
     };
     prev.onclick = () => show(current - 1);
     next.onclick = () => show(current + 1);

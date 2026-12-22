@@ -414,7 +414,7 @@ class Lesson:
                 execute_attr = f' data-execute="{" ".join(ids)}"'
             terms = "".join(f'<div><dt>{field.title()}</dt><dd>'
                             f'{self.value(step[field], where+"."+field)}</dd></div>'
-                            for field in ("input", "before", "after", "output"))
+                            for field in ("output", "input", "before", "after"))
             op = operations[i]
             terms += f"<div><dt>Next operation</dt><dd>{operations[i+1]}</dd></div>"
             step_id = f"wt-step-{key}-{i+1}"
@@ -526,8 +526,14 @@ class Lesson:
             attrs += " disabled"
         if node.tag in ("br", "hr"):
             return f'<{node.tag}{attrs}>'
-        children = "".join(self.render(child) + escape(child.tail or "") for child in node)
-        return f'<{node.tag}{attrs}>{escape(node.text or "")}{children}</{node.tag}>'
+        children: list[str] = []
+        for child in node:
+            content = self.render(child)
+            if (child.tag == "table" or child.get("ref", "") in self.groups["comparisons"]) and (
+                    "scroll" not in node.get("class", "").split()):
+                content = f'<div class="scroll" tabindex="0">{content}</div>'
+            children.append(content + escape(child.tail or ""))
+        return f'<{node.tag}{attrs}>{escape(node.text or "")}{"".join(children)}</{node.tag}>'
 
     def assemble(self) -> str:
         lesson = self.render(self.root)
