@@ -226,7 +226,7 @@
       prev.setAttribute("aria-disabled", String(i === 0));
       next.setAttribute("aria-disabled", String(i === steps.length - 1));
       highlight();
-      if (anchor && before && before.top >= header.offsetHeight - 1 && before.bottom <= innerHeight + 1) {
+      if (anchor && before && before.bottom > header.offsetHeight && before.top < innerHeight) {
         const top = anchor.getBoundingClientRect().top;
         const result = steps[i].querySelector('[data-field="output"] dd')?.getBoundingClientRect();
         // Keep the button in place unless the reader would miss the new result.
@@ -344,12 +344,14 @@
   document.addEventListener("click", trackReflow);
   document.addEventListener("focusin", trackReflow);
   document.addEventListener("focusout", trackReflow);
+  /** @param {number} top @param {number} height */
+  const fitTop = (top, height) => Math.max(header.offsetHeight + 8, Math.min(top, innerHeight - height - 8));
   addEventListener("resize", () => {
     if (reflowAnchor && (reflowAnchor.width !== innerWidth || reflowAnchor.height !== innerHeight)) {
       const {anchor, top: oldTop} = reflowAnchor;
       if (anchor === document.activeElement || anchor.id === selection) {
         const r = anchor.getBoundingClientRect();
-        const top = Math.max(header.offsetHeight + 8, Math.min(oldTop, innerHeight - r.height - 8));
+        const top = fitTop(oldTop, r.height);
         if (r.height && r.top !== top) scrollBy(0, r.top - top);
       }
     }
@@ -378,7 +380,9 @@
     const anchor = focus?.closest("main") && visible(focus) ? focus :
       all("main > h1, main section > *", Element).find(visible);
     const reading = anchor ? {anchor, top: anchor.getBoundingClientRect().top} : null;
-    visits.set(visit, {y: scrollY, selection, reference, focus, reading});
+    // A link on a live step may need that step revealed again after advancing.
+    const step = focus?.closest(".step[data-nodes]");
+    visits.set(visit, {y: scrollY, selection, reference: step instanceof HTMLElement ? step : reference, focus, reading});
   }
   /** @param {string} hash */
   const enter = hash => {
@@ -437,7 +441,10 @@
       const focus = !wide.matches && menu.contains(saved.focus) ? menu.querySelector("summary") : saved.focus;
       focus?.focus({preventScroll:true});
       const rect = saved.reading?.anchor.getBoundingClientRect();
-      scrollTo(0, saved.reading && rect?.height ? scrollY + rect.top - saved.reading.top : saved.y);
+      if (saved.reading && rect?.height) {
+        const {anchor, top} = saved.reading;
+        scrollBy(0, rect.top - (anchor === focus && focus.tabIndex >= 0 ? fitTop(top, rect.height) : top));
+      } else scrollTo(0, saved.y);
     } else {
       const target = byId(location.hash.slice(1));
       if (target) reveal(target);
