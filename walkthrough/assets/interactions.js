@@ -58,14 +58,19 @@
     const wanted = new Set(stages.map(sourceId));
     for (const source of all(":scope > [data-source]", HTMLElement, workspace)) {
       source.hidden = !wanted.has(origin(source));
+      // The hint adds height. Include it before positioning the trace controls.
+      const pre = source.querySelector("pre");
+      if (!source.hidden && pre) markOverflow(pre);
     }
   }
 
+  /** @param {HTMLElement} el */
+  function markOverflow(el) {
+    el.toggleAttribute("data-overflow", el.scrollWidth > el.clientWidth + 1);
+  }
   const scrollers = all(".source pre, .scroll", HTMLElement);
   if (scrollers.length) {
-    const checkOverflow = () => {
-      for (const el of scrollers) el.toggleAttribute("data-overflow", el.scrollWidth > el.clientWidth + 1);
-    };
+    const checkOverflow = () => scrollers.forEach(markOverflow);
     const observer = new ResizeObserver(checkOverflow);
     for (const el of scrollers) observer.observe(el);
     addEventListener("resize", checkOverflow);
@@ -221,7 +226,7 @@
       prev.setAttribute("aria-disabled", String(i === 0));
       next.setAttribute("aria-disabled", String(i === steps.length - 1));
       highlight();
-      if (anchor && before && before.top >= header.offsetHeight && before.bottom <= innerHeight) {
+      if (anchor && before && before.top >= header.offsetHeight - 1 && before.bottom <= innerHeight + 1) {
         const top = anchor.getBoundingClientRect().top;
         const result = steps[i].querySelector('[data-field="output"] dd')?.getBoundingClientRect();
         // Keep the button in place unless the reader would miss the new result.
@@ -355,7 +360,7 @@
   // Browser history selects a reading context. Live execution and answers
   // belong to the lesson, not to a particular visit.
   history.scrollRestoration = "manual";
-  /** @typedef {{y: number, selection: string | null, focus: HTMLElement | SVGElement | null, reading: {anchor: Element, top: number} | null}} Visit */
+  /** @typedef {{y: number, selection: string | null, reference: HTMLElement | null, focus: HTMLElement | SVGElement | null, reading: {anchor: Element, top: number} | null}} Visit */
   /** @type {Map<number, Visit>} */
   const visits = new Map();
   let visit = 0, serial = 0;
@@ -373,7 +378,7 @@
     const anchor = focus?.closest("main") && visible(focus) ? focus :
       all("main > h1, main section > *", Element).find(visible);
     const reading = anchor ? {anchor, top: anchor.getBoundingClientRect().top} : null;
-    visits.set(visit, {y: scrollY, selection, focus, reading});
+    visits.set(visit, {y: scrollY, selection, reference, focus, reading});
   }
   /** @param {string} hash */
   const enter = hash => {
@@ -424,7 +429,8 @@
       ? id : ++serial;
     const saved = visits.get(visit);
     if (saved) select(saved.selection && byId(saved.selection) ? saved.selection : null);
-    showReference(byId(location.hash.slice(1)));
+    // Advancing dismisses the reference but leaves its fragment in the URL.
+    showReference(saved ? saved.reference : byId(location.hash.slice(1)));
     back.hidden = !visit;
     menu.open = wide.matches;
     if (saved) {
