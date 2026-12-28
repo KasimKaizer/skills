@@ -43,7 +43,7 @@ Teach Me adapts [Jane Street’s Socratic Tutor](https://github.com/janestreet/a
 
 [Walkthrough](walkthrough/SKILL.md) explains how a project works or what a code
 change does. It combines diagrams, source excerpts, and interactive examples in
-one HTML file. You can open the file in a browser without a server.
+one HTML file.
 
 Run `/walkthrough` with a question you want answered. You can also specify a
 single commit, a list of commits, or an entire project you want to understand.
