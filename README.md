@@ -41,16 +41,26 @@ Teach Me adapts [Jane Street’s Socratic Tutor](https://github.com/janestreet/a
 
 ## Walkthrough
 
-[Walkthrough](walkthrough/SKILL.md) builds a single interactive HTML guide to
-a software project or change. Invoke it explicitly, for example:
+[Walkthrough](walkthrough/SKILL.md) explains how a project works or what a code
+change does. It combines diagrams, source excerpts, and interactive examples in
+one HTML file. You can open the file in a browser without a server.
+
+Run `/walkthrough` with a question you want answered. You can also specify a
+single commit, a list of commits, or an entire project you want to understand.
+For example:
 
 ```text
-/skill:walkthrough how the queue handles duplicates
+/walkthrough how the queue handles duplicates
+/walkthrough commits a1b2c3d and e4f5a6b
+/walkthrough this repository
 ```
 
-Copy the entire `walkthrough/` directory. Assembly uses Python 3.9+ and its
-standard library. Reading needs a browser, not a server. Publication requires
-independent editorial and rendered browser checks.
+Walkthrough uses Python 3.9 or later and its standard library. By default, it
+saves each guide in `docs/walkthrough/` in the repository where you invoked the skill.
+
+Your agent needs subagent support and browser access. Before publication, one
+subagent reviews the explanation and another checks how the walkthrough looks
+and works in a browser.
 
 ## License
 
