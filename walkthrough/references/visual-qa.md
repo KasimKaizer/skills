@@ -26,10 +26,10 @@ Examine the document at representative desktop and narrow viewport sizes. Check 
 
 Check each step against its visible source, including skipped branches. Advance near the bottom of a phone screen. Can you see the operation and result together? Check that readers can discover and reach offscreen content. Exercise available alternate inputs. Direct step links reveal the named step without advancing execution. Resize during inspection and return by keyboard. Check the reading path without JavaScript.
 
-Inspect flagged overlaps at the reported size. Text boxes can intersect without touching glyphs. Record what you see. Clear a warning when the evidence shows readable, correctly placed text. Unresolved warnings, clipped information and illegible labels block clearance.
+Inspect suspected overlaps at the affected viewport size. Check whether the rendered text is obscured or difficult to read. Text boxes can intersect without touching glyphs. Record what you see. Unresolved overlaps, clipped information and illegible labels block clearance.
 
 ## Report findings
 
 For each defect, identify the affected section or figure, the visible problem, its consequence for the reader, and a suggested correction. Include a screenshot or reproduction sequence where it helps locate the problem.
 
-Distinguish completed checks from checks that could not be performed. Report the artifact as ready only when all required checks have been completed and material defects have been addressed.
+Report the artifact as ready only when all required checks have been completed and material defects have been addressed.

@@ -20,6 +20,6 @@ Record revision identifiers or the absence of a revision. Retain a temporary rec
 
 Record shared terms and facts as you investigate. Distinguish successive versions of the same state. Use source and tests for implementation facts, available records for intent, and observed output for execution claims. Distinguish tests inspected from tests run, measured costs from estimates, and documented reasons from inference. Use conversation history only as supplementary context. State what unavailable evidence prevents you from concluding.
 
-For each consequential design choice, explain the simpler alternative, the requirement at stake, the guarantees gained and the responsibilities introduced. Say when the evidence does not justify the complexity. Address relevant safety, maintenance, and efficiency concerns without grading the code.
+Say when the evidence does not justify the complexity. Address relevant safety, maintenance, and efficiency concerns without grading the code.
 
 Link to short, exact excerpts inside the document with repository-relative paths and line ranges. Add revision-pinned external links when they match. Cite only primary material you inspected. Replace secrets and private values with consistent dummy data before assembly. Mark substitutions and omissions, including in diagrams and interactive state.

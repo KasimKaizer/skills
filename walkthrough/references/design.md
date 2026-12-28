@@ -8,7 +8,7 @@ For a suitable execution path, provide at least one reader-controlled trace with
 
 Synchronize important diagram elements with source ranges in both directions where useful. Inspection changes selection, not execution. Restore prior inspection and reading position on return. Clear a selection that no longer exists. Keep execution, inspection and keyboard focus visually distinct.
 
-Include optional reasoning questions proportionate to the subject, typically five to ten. Test predictions, failure modes, trade-offs, and proposed changes. Base incorrect answers on plausible misunderstandings. Avoid clues through formatting, length, or position. Give immediate, answer-specific explanations linked to the relevant section.
+Include reasoning questions readers can skip. Let the subject's complexity determine their number, typically five to ten. Test predictions, failure modes, trade-offs, and proposed changes. Base incorrect answers on plausible misunderstandings. Avoid clues through formatting, length, or position. Give immediate, answer-specific explanations linked to the relevant section.
 
 Place questions near the relevant material. Allow retries and collective review without duplicating state. Keep progress independent of answers.
 
