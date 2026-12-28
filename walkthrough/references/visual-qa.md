@@ -24,6 +24,8 @@ Check that:
 
 Examine the document at representative desktop and narrow viewport sizes. Check typography, spacing, hierarchy, alignment, contrast, overflow, and layout stability.
 
+Scroll through the article with the Contents sidebar visible. Does it stay in view? Check that diagrams, tables and output that fit are centered in the article column. Standalone listings should use the available width before readers need to scroll sideways.
+
 Check each step against its visible source, including skipped branches. Advance near the bottom of a phone screen. Can you see the operation and result together? Check that readers can discover and reach offscreen content. Exercise available alternate inputs. Direct step links reveal the named step without advancing execution. Resize during inspection and return by keyboard. Check the reading path without JavaScript.
 
 Inspect suspected overlaps at the affected viewport size. Check whether the rendered text is obscured or difficult to read. Text boxes can intersect without touching glyphs. Record what you see. Unresolved overlaps, clipped information and illegible labels block clearance.

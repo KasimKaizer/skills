@@ -85,7 +85,16 @@ class _Renderer:
     def render(self, node: ET.Element[str]) -> str:
         if node.tag == "slot":
             return self.slot(node.attrib["ref"])
-        attrs = "".join(f' {name}="{escape(value)}"' for name, value in node.items())
+        attributes = node.attrib
+        if node.tag == "pre":
+            attributes = attributes.copy()
+            attributes.setdefault("tabindex", "0")
+            classes = attributes.get("class", "")
+            if "scroll" not in classes.split():
+                attributes["class"] = (classes + " scroll").strip()
+        attrs = "".join(
+            f' {name}="{escape(value)}"' for name, value in attributes.items()
+        )
         if node.tag == "button":
             attrs += " disabled"
         if node.tag in ("br", "hr"):

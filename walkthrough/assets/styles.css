@@ -44,7 +44,8 @@ p code, figcaption code {
 footer, figcaption, small { color: var(--muted); font-size: 16px; line-height: 1.55 }
 main, footer { width: min(1200px, 100% - 48px); margin: 48px auto }
 main > h1, article > *, section > *, footer { max-width: var(--measure); margin-inline: auto }
-article > section, section > figure, section > .workspace, .wide { max-width: 100% }
+article > section, section > .workspace, .wide,
+:is(article, section) > :is(figure, [data-source], div:has(> pre:only-child)) { max-width: 100% }
 article > section + section, #wt-review { margin-block-start: 96px }
 article > section + section > h2, #wt-review h2 { padding-top: 32px; border-top: 1px solid var(--edge) }
 figure { margin: 28px auto }
@@ -56,6 +57,11 @@ main details { border-block: 1px solid var(--edge); padding: 16px 0; font-size: 
 main details summary { font-weight: 500 }
 main:focus, section:focus, [tabindex="-1"]:focus { outline: none }
 .scroll, pre { max-width: 100%; overflow: auto }
+article pre:not([data-source] pre) {
+  width: fit-content; margin-inline: auto; padding: 16px;
+  background: var(--inset); border: 1px solid var(--edge); border-radius: 12px;
+}
+:is(figure, .scroll) > svg { display: block; margin-inline: auto }
 .scroll::before {
   display: block; position: sticky; left: 0; margin-bottom: 6px;
   color: var(--muted); font-size: 14px;
@@ -71,7 +77,6 @@ article > .opening { margin-top: -8px }
   margin-block: 0 20px;
 }
 .opening > p:first-of-type { font-size: 20px; line-height: 1.5; letter-spacing: -.014em; text-wrap: pretty }
-.opening > figure:first-of-type:not(.wide) { max-width: 960px }
 figure svg { font-size: 15px }
 main:has(.opening) > h1 { margin-bottom: 16px; text-wrap: balance }
 
@@ -117,7 +122,8 @@ h2:hover .permalink, .permalink:focus-visible { opacity: 1 }
   header { padding-inline: var(--gutter) }
   header .rail summary { display: none }
   header .rail nav {
-    position: fixed; top: 110px; right: var(--gutter); width: 200px; max-height: calc(100vh - 140px);
+    /* Anchor to the sticky header, including while the article scrolls. */
+    top: 84px; right: var(--gutter); width: 200px; max-height: calc(100vh - 100px);
     border: 0; box-shadow: none; border-radius: 0; padding: 0; background: transparent;
   }
   header .rail strong { display: block; font-weight: 500; margin-bottom: 12px }
@@ -213,7 +219,7 @@ button.inspecting::after { content: "◇"; color: var(--decision); position: abs
 .step dl [data-field="output"] dd { color: var(--ink); font-weight: 600 }
 .step dl div:last-child dd { color: var(--muted) }
 .step a { font: 14px/1.6 var(--mono) }
-.scroll > table { overflow-wrap: normal }
+.scroll > table { margin-inline: auto; overflow-wrap: normal }
 .compare {
   width: 100%; text-align: left; font-size: 16px; border-spacing: 0;
   background: var(--plate); border: 1px solid var(--edge); border-radius: 12px;

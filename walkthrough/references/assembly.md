@@ -127,7 +127,7 @@ Reuse the supplied presentation and interaction mechanisms. Use custom SVG and i
 | `.workspace` | As a direct child of `section`, places linked source and trace content side by side, stacking them on narrow screens. |
 | `.decision`, `.ok`, `.error`, `.data` | Apply the corresponding theme text colors. |
 
-Tables and comparisons scroll locally when needed. For other wide content, use a container with `class="scroll"` and `tabindex="0"`.
+Tables, comparisons and `pre` blocks scroll locally when needed. For other wide content, use a container with `class="scroll"` and `tabindex="0"`.
 
 SVG `font-size` accepts nonnegative numbers, optionally followed by `px`, `em`, `rem` or `%`. Use `url(#id)` only for a local marker.
 

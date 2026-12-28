@@ -283,9 +283,24 @@
   const locationLabel = header.querySelector(".location");
   const arrows = all("a.earlier, a.later", HTMLAnchorElement, header);
   const wide = matchMedia("(min-width: 1240px)");
+  const nav = menu.querySelector("nav");
+  const followChapter = () => {
+    const link = nav?.querySelector('[aria-current="location"]');
+    if (!wide.matches || !nav || !link) return;
+    const rail = nav.getBoundingClientRect(), item = link.getBoundingClientRect();
+    // Scroll only the contents, never the article underneath it.
+    if (item.top < rail.top) nav.scrollTop += item.top - rail.top;
+    else if (item.bottom > rail.bottom) nav.scrollTop += item.bottom - rail.bottom;
+  };
+  if (nav) new ResizeObserver(followChapter).observe(nav);
   const layout = () => {
+    const focused = menu.contains(document.activeElement);
     menu.classList.toggle("rail", wide.matches);
     menu.open = wide.matches;
+    if (focused) {
+      const target = wide.matches ? menu.querySelector('a[aria-current="location"]') : menu.querySelector("summary");
+      if (target instanceof HTMLElement) target.focus({preventScroll:true});
+    }
   };
   wide.addEventListener("change", layout);
   layout();
@@ -331,7 +346,7 @@
     if (!chapter || current === index) return;
     current = index;
     chapters.forEach(({link}, i) => link.setAttribute("aria-current", i === index ? "location" : "false"));
-    if (wide.matches) chapter.link.scrollIntoView({block:"nearest"});
+    followChapter();
     if (locationLabel) locationLabel.textContent = chapter.section.dataset.short ??
       (chapter.section.classList.contains("opening") ? "Overview" : chapter.link.textContent);
     for (const arrow of arrows) {
