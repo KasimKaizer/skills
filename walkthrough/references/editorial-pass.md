@@ -1,6 +1,16 @@
 # Editorial pass
 
-Read the walkthrough as a junior software engineer encountering this implementation for the first time.
+## Read for understanding and interest
+
+Read the walkthrough once in order as a junior engineer new to the implementation. Note where you first had to go back, lost track of the example or wanted to skip ahead. What were you trying to understand at that point?
+
+Judge understanding and interest separately. Can you explain the outcome and predict what would change if one input changed? Which passages give you a reason to keep reading, and where does the prose make you wait for a point you already understand?
+
+## Check the order
+
+Read just the headings, then the first sentence of each paragraph. Can you follow the explanation? Where you see a list of components or calls, look for the result or decision that connects them. Check whether an example arrives too late or a reference list interrupts the reasoning.
+
+## Review the prose
 
 Apply the supplied writing standard. Use the unslop skill when available. If unavailable, complete the pass using the supplied standard and disclose the omission.
 
@@ -18,12 +28,12 @@ Identify passages where the reader must:
 - Reread a sentence to understand its meaning.
 - Guess why an operation or design decision matters.
 
-Preserve natural sentence rhythm. Keep connected thoughts together when their relationship is easier to understand in one sentence.
+Check that each explanation gives the reader enough to understand the mechanism, its purpose and its consequences. Read neighboring paragraphs together for rhythm and repetition. Flag stock transitions or repeated openings that slow the explanation. Keep a recap that helps readers pick up the example again.
 
-Assess whether each explanation gives the reader enough to understand the mechanism, its purpose and consequences. Identify missing reasoning and unnecessary repetition. Preserve technical depth.
+## Return corrections
 
-Preserve technical meaning, necessary uncertainty, exact source excerpts, and literal output.
+Quote the passage and explain the reader's difficulty. Suggest the smallest change that solves it, whether that's specific wording, a better sequence or a worked example. Preserve technical depth, meaning, necessary uncertainty, exact source excerpts and literal output.
 
-For each revision, identify the passage and explain the reader's difficulty. Suggest specific wording, a better sequence or a worked example. Distinguish missing reasoning and misleading language from optional polish.
+Tell the author where readers would misunderstand the explanation and where they would lose interest. Distinguish missing reasoning and misleading language from optional polish. Leave effective passages alone.
 
-Return corrections to the author. Leave implementation review, visual validation, and publication to their respective owners.
+Leave implementation review, visual validation, and publication to their respective owners.
