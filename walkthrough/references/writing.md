@@ -4,11 +4,13 @@ Write for a junior engineer who knows how to program but has never seen this imp
 
 ## Choose what comes next
 
-Before drafting a difficult section, decide what the reader should be able to explain or do by the end. If the result is surprising, try finishing this thought in your notes: “The reader can explain why … even though …” Choose the smallest real example that makes the answer visible.
+Before drafting a difficult section, decide what the reader should be able to explain or do by the end. If the result is surprising, try finishing this thought in your private notes: “The reader can explain why … even though …” Give the reader the smallest real example that makes the answer visible.
 
 Order the explanation around what the reader needs next. For a failure, start with the symptom and the clue that distinguishes its causes. For a change, show how the same input behaves before and after. Follow the history when one decision explains the next.
 
 Give each heading a point. Carry a concrete detail across paragraphs so the reader can see why one step depends on the last. For instance, a path in the output of one command can become the argument to the next. After a long explanation, remind the reader where the example stands before going deeper.
+
+Put the facts readers need to compare side by side. At a turning point, show what changed and what stayed the same. Follow the example through to the result so readers can account for it.
 
 Let the reader finish following the example. Put details they’ll need for lookup, such as a full list of options, nearby. Keep any exception that changes the answer beside the claim it qualifies.
 
@@ -36,7 +38,7 @@ The two versions of the file give the reader a reason to distinguish the name fr
 
 ## Make the first reading count
 
-Use the implementation’s names in prose, figures and feedback. Explain an unfamiliar term when the reader first needs it. Keep exact symbols, literal output and source formatting. Label simplified examples.
+Use the implementation’s names in prose, figures and feedback. Explain an unfamiliar term before the reader needs it to follow an argument. Keep exact symbols, literal output and source formatting. Label simplified examples.
 
 Use everyday words and the present tense. Address the reader as “you”. Put a condition before the action it governs. Keep “only” and “not” next to the words they modify. If a pronoun could name two things, name the one you mean.
 
