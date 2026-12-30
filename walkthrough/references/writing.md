@@ -12,7 +12,7 @@ Give each heading a point. Carry a concrete detail across paragraphs so the read
 
 Put the facts readers need to compare side by side. At a turning point, show what changed and what stayed the same. Follow the example through to the result so readers can account for it.
 
-Let the reader finish following the example. Put details they’ll need for lookup, such as a full list of options, nearby. Keep any exception that changes the answer beside the claim it qualifies.
+Keep details that explain a decision or help the reader check it. Put lookup material, such as a full list of options, nearby so it doesn’t interrupt the example. Keep any exception that changes the answer beside the claim it qualifies.
 
 ## Explain the reasoning
 
@@ -22,9 +22,11 @@ For example, “Apply edits in reverse order” describes the procedure. Give th
 
 ### Show why the order matters
 
-In this simplified example, “The checker validates paths before cleaning them” gives the call order. Show what would break if you swapped the calls:
+In this simplified example, “The shop applies the discount before it checks for free shipping” gives the call order. Show what would break if you swapped the calls:
 
-> The checker rejects `.git/../AGENTS.md` because the path contains `.git`. But `filepath.Clean` turns that same path into `AGENTS.md`. If you clean the path first, the checker never sees the directory it was supposed to reject.
+> Your cart comes to $52. The shop offers free shipping on orders of $50 or more, but when you apply a $5 coupon, a shipping charge appears.
+>
+> The shop checks the price after discounts. The coupon brings your order down to $47, just below the cutoff. If the shop checked the original $52 instead, you’d get free shipping on a $47 order.
 
 ### Give a technical distinction a purpose
 
